@@ -69,7 +69,7 @@ export default async function Page() {
     },
     {
       q: 'What does Pro include?',
-      a: `Pro unlocks unlimited AI test generations (free plan: 5 per month), tests with up to 40 questions (free plan: 10), AI explanations for every answer on your results screen, and printable PDF exports — a separate questions file and answer-key file for every test. Pro is ${formatDiscountedPrice(PRO_BASE_USD, getActivePromotion())}/month; the Season Pass is ${formatDiscountedPrice(SEASON_PASS_BASE_USD, getActivePromotion())} for the whole competition season.`,
+      a: `Pro unlocks unlimited AI test generations (free plan: 5 per month), tests with up to 40 questions (free plan: 10–20), AI explanations for every answer on your results screen, and printable PDF exports — a separate questions file and answer-key file for every test. Pro is ${formatDiscountedPrice(PRO_BASE_USD, getActivePromotion())}/month; the Season Pass is ${formatDiscountedPrice(SEASON_PASS_BASE_USD, getActivePromotion())} for the whole competition season.`,
     },
     {
       q: 'How does the AI Science Olympiad test generator work?',
@@ -130,7 +130,7 @@ export default async function Page() {
     })),
     featureList: [
       'AI test generation for every major Science Olympiad event',
-      'Pro: up to 40 questions per test (free plan: 10)',
+      'Pro: up to 40 questions per test (free plan: 10–20)',
       'Pro: printable PDF export — separate question and answer-key files',
       'Pro: AI explanations for every answer on your results',
       'Past exam PDF import',
@@ -149,6 +149,7 @@ export default async function Page() {
       <HomePage
         initialTests={initialTests}
         initialTopics={topics.length > 0 ? topics : DEFAULT_TOPICS}
+        promotion={getActivePromotion()}
       />
 
       {/* Visible FAQ mirrors the FAQPage structured data above. */}

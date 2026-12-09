@@ -67,6 +67,11 @@ export async function POST(request: NextRequest) {
       downloadUrl = toGoogleDriveDirectDownload(googleDriveFileId);
       console.log(`Converted Google Drive URL to direct download: ${downloadUrl}`);
     }
+    // Dropbox share links serve an HTML viewer page unless asked for a direct download
+    if (/(^|\.)dropbox\.com$/i.test(pdfUrl.hostname)) {
+      pdfUrl.searchParams.set('dl', '1');
+      downloadUrl = pdfUrl.toString();
+    }
 
     // Check cache first
     const cached = await getCachedPdfParse(url);
@@ -117,11 +122,16 @@ export async function POST(request: NextRequest) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      // Check content type
-      const contentType = response.headers.get('content-type');
-      if (contentType && !contentType.includes('pdf') && !contentType.includes('octet-stream')) {
+      // A response that announces itself as HTML is never a PDF. Google Drive
+      // is exempt: its virus-scan confirmation page is HTML too and is handled
+      // below. Checking the header first keeps a 50 MB page from being decoded.
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (!googleDriveFileId && (contentType.includes('text/html') || contentType.includes('application/xhtml+xml'))) {
         return NextResponse.json(
-          { error: 'URL does not point to a PDF file' },
+          {
+            error: 'The URL returned a webpage instead of a PDF file. This usually means the link requires login or the file is not directly accessible.',
+            details: 'The server sent HTML content. Try using a direct download link.',
+          },
           { status: 400 }
         );
       }
@@ -146,8 +156,10 @@ export async function POST(request: NextRequest) {
     // Check if we got HTML instead of PDF (common with login pages, error pages, or Google Drive virus scan warning)
     const headerBytes = new TextDecoder().decode(pdfBytes.slice(0, 100));
     if (headerBytes.toLowerCase().includes('<html') || headerBytes.toLowerCase().includes('<!doctype')) {
-      // Check if this is a Google Drive virus scan warning page
-      const htmlContent = new TextDecoder().decode(pdfBytes);
+      // Check if this is a Google Drive virus scan warning page. The confirm
+      // token sits near the top of the page, so cap the decode: a large HTML
+      // response must not be turned into one giant string.
+      const htmlContent = new TextDecoder().decode(pdfBytes.slice(0, 256 * 1024));
 
       if (googleDriveFileId && (htmlContent.includes('virus scan') || htmlContent.includes('confirm='))) {
         // Try to extract the confirm token and retry with it

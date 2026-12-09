@@ -178,21 +178,14 @@ export async function POST(request: NextRequest) {
   const isDev = process.env.NODE_ENV === 'development';
   if (!session && !isDev && !isAdminBypass) {
     return NextResponse.json(
-      { error: 'Authentication required' },
+      { error: 'Authentication required', signInRequired: true },
       { status: 401 }
     );
   }
 
   try {
-    if (!process.env.OPENAI_API_KEY) {
-      return NextResponse.json(
-        { error: 'OpenAI API key not configured' },
-        { status: 500 }
-      );
-    }
-
     const body: GenerateFromPDFRequest = await request.json();
-    const { sourceId, questionCount = 20 } = body;
+    const { sourceId, questionCount: requestedCount = 20 } = body;
 
     if (!sourceId) {
       return NextResponse.json(
@@ -212,18 +205,21 @@ export async function POST(request: NextRequest) {
 
     const examSourceName = `${examSource.topic} - ${examSource.level}`;
 
-    // Enforce the free-tier monthly limit for non-Pro users (applies to both
-    // fresh and cached generations). This endpoint was previously unmetered,
-    // letting free users generate unlimited AI tests via exam sources.
-    // Runs in parallel with the cache lookup since both are independent
-    // DB round-trips that previously ran serially.
-    const [limitResponse, cached] = await Promise.all([
-      userId && !isAdminBypass ? checkUsageLimit(userId) : null,
-      getCachedGeneration(sourceId, questionCount),
-    ]);
-    if (limitResponse) return limitResponse;
+    // The count goes straight into the prompt and the completion budget, so
+    // it must be a sane integer. Tests above 20 questions are a Pro feature
+    // here too, matching the topic generator.
+    const count = Number(requestedCount);
+    if (!Number.isInteger(count) || count < 1 || count > 40) {
+      return NextResponse.json(
+        { error: 'questionCount must be a whole number between 1 and 40' },
+        { status: 400 }
+      );
+    }
+    const questionCount = count;
 
-    // Check cache first - avoid LLM calls if we have cached questions
+    // Cached tests are available even after the monthly generation limit —
+    // and whatever their size: the limits below only price new generations.
+    const cached = await getCachedGeneration(sourceId, questionCount);
     if (cached) {
       try {
         const cachedQuestions = JSON.parse(cached.generatedQuestions);
@@ -281,6 +277,40 @@ export async function POST(request: NextRequest) {
         // Cache parse failed, continue to generate new
         console.warn('Cache parse failed, generating fresh:', e);
       }
+    }
+
+    // Generating more than 20 questions is a Pro feature. This runs after the
+    // cache lookup so an already-generated test stays available to everyone,
+    // including users who have since downgraded.
+    let isPro = false;
+    if (userId) {
+      try {
+        isPro = (await getSubscriptionStatus(userId)) === 'active';
+      } catch (statusError) {
+        console.error('Subscription status check (non-fatal):', statusError);
+      }
+    }
+    if (!isPro && !isAdminBypass && count > 20) {
+      return NextResponse.json(
+        {
+          error: 'Larger tests are a Pro feature',
+          upgradeRequired: true,
+          message: 'Free plan tests are limited to 20 questions. Upgrade to Pro to generate up to 40 questions.',
+        },
+        { status: 403 }
+      );
+    }
+
+    if (userId && !isAdminBypass) {
+      const limitResponse = await checkUsageLimit(userId);
+      if (limitResponse) return limitResponse;
+    }
+
+    if (!process.env.OPENAI_API_KEY) {
+      return NextResponse.json(
+        { error: 'OpenAI API key not configured' },
+        { status: 500 }
+      );
     }
 
     // Extract ONLY meta-information (never question content) and fetch

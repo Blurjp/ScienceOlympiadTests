@@ -55,13 +55,9 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
   };
 
   const handleSubmit = () => {
-    const timeSpent = test.totalTime - timeRemaining;
-    setIsTimerRunning(false);
-
     if (confirm('Are you sure you want to submit your test? This action cannot be undone.')) {
-      onSubmit(userAnswers, timeSpent);
-    } else {
-      setIsTimerRunning(true);
+      setIsTimerRunning(false);
+      onSubmit(userAnswers, test.totalTime - timeRemaining);
     }
   };
 

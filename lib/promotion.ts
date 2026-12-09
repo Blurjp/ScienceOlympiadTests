@@ -87,7 +87,7 @@ export function getPricingOffers(now: Date = new Date()): PricingOffer[] {
       price: 0,
       priceCurrency: 'USD',
       description:
-        '5 AI-generated tests per month (10 questions each), access to all practice tests, PDF parsing and import.',
+        '5 AI-generated tests per month, access to all practice tests, PDF parsing and import.',
     },
     {
       name: 'Pro',

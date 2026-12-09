@@ -66,6 +66,23 @@ describe('assertSafeUrl', () => {
     await expect(assertSafeUrl('http://[::ffff:169.254.169.254]/file.pdf')).rejects.toThrow(UnsafeUrlError);
   });
 
+  test('rejects IPv6 addresses that embed a private IPv4 (NAT64, 6to4, IPv4-compatible)', async () => {
+    await expect(assertSafeUrl('http://[64:ff9b::a9fe:a9fe]/file.pdf')).rejects.toThrow(UnsafeUrlError);
+    await expect(assertSafeUrl('http://[2002:a9fe:a9fe::1]/file.pdf')).rejects.toThrow(UnsafeUrlError);
+    await expect(assertSafeUrl('http://[::7f00:1]/file.pdf')).rejects.toThrow(UnsafeUrlError);
+    await expect(assertSafeUrl('http://[fec0::1]/file.pdf')).rejects.toThrow(UnsafeUrlError);
+  });
+
+  test('still allows public IPv6, including NAT64 to a public address', async () => {
+    await expect(assertSafeUrl('http://[2606:4700::6810:85e5]/file.pdf')).resolves.toBeInstanceOf(URL);
+    await expect(assertSafeUrl('http://[64:ff9b::808:808]/file.pdf')).resolves.toBeInstanceOf(URL);
+  });
+
+  test('rejects hostnames whose AAAA record embeds a private IPv4', async () => {
+    mockLookup.mockResolvedValueOnce([{ address: '64:ff9b::a9fe:a9fe', family: 6 }] as any);
+    await expect(assertSafeUrl('https://nat64.example.com/file.pdf')).rejects.toThrow(UnsafeUrlError);
+  });
+
   test('rejects cloud metadata hostnames', async () => {
     await expect(assertSafeUrl('http://metadata.google.internal/computeMetadata/v1/')).rejects.toThrow(UnsafeUrlError);
     await expect(assertSafeUrl('http://metadata.goog/computeMetadata/v1/')).rejects.toThrow(UnsafeUrlError);
@@ -125,6 +142,41 @@ describe('safeFetch', () => {
 
     const { body } = await safeFetch('https://example.com/test.pdf', 1024);
     expect(new TextDecoder().decode(body)).toContain('%PDF-1.4');
+  });
+
+  test('connects through the pinned dispatcher, never a fresh DNS lookup', async () => {
+    const payload = new TextEncoder().encode('%PDF-1.4 ok');
+    let destroy: jest.SpyInstance | undefined;
+    global.fetch = jest.fn(async (_url: any, init: any) => {
+      // Without this option the HTTP client would resolve the hostname again,
+      // which is the DNS-rebinding window the validated addresses close.
+      expect(init.redirect).toBe('manual');
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      expect(typeof init.dispatcher?.destroy).toBe('function');
+      destroy = jest.spyOn(init.dispatcher, 'destroy');
+      return new Response(payload as any, { status: 200 });
+    });
+
+    await safeFetch('https://example.com/test.pdf', 1024);
+
+    expect(destroy).toHaveBeenCalled();
+  });
+
+  test('stops the request when the caller aborts (signal combination works on Node 18)', async () => {
+    const controller = new AbortController();
+    global.fetch = jest.fn((_url: any, init: any) => new Promise<Response>((_, reject) => {
+      // Like the real fetch: reject at once if the signal is already aborted
+      if (init.signal.aborted) {
+        reject(init.signal.reason);
+        return;
+      }
+      init.signal.addEventListener('abort', () => reject(init.signal.reason));
+    }));
+
+    const pending = safeFetch('https://example.com/test.pdf', 1024, { signal: controller.signal });
+    controller.abort(new DOMException('Caller gave up', 'AbortError'));
+
+    await expect(pending).rejects.toThrow('Caller gave up');
   });
 
   test('rejects bodies larger than maxBytes (defeats chunked encoding bypass)', async () => {

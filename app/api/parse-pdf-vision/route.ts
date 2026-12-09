@@ -22,6 +22,13 @@ export async function POST(request: NextRequest) {
     const session = await auth();
     const userId = session?.user?.id;
 
+    if (!userId && process.env.NODE_ENV !== 'development') {
+      return NextResponse.json(
+        { error: 'Sign in to parse a PDF', signInRequired: true },
+        { status: 401 }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get('file') as File;
 

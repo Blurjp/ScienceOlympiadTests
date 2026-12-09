@@ -18,7 +18,9 @@ export async function GET(request: NextRequest) {
     const results = await getUserTestResults(session.user.id);
 
     // Fetch test titles/topics for all results in one batched query
-    const summaries = await getTestSummaries(results.map((r) => r.testId));
+    // Only public tests (or the caller's own) resolve to a title; anything
+    // else stays "Unknown Test" so hidden ids are not confirmed.
+    const summaries = await getTestSummaries(results.map((r) => r.testId), session.user.id);
 
     const resultsWithTests = results.map((result) => {
       const summary = summaries.get(result.testId);
@@ -33,7 +35,7 @@ export async function GET(request: NextRequest) {
         correctAnswers: result.correctAnswers,
         totalQuestions: result.totalQuestions,
         timeSpent: result.timeSpent,
-        completedAt: result.completedAt || new Date().toISOString(),
+        completedAt: toIsoDate(result.completedAt) || new Date().toISOString(),
       };
     });
 
@@ -45,4 +47,14 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/** SQLite CURRENT_TIMESTAMP is UTC without a zone; mark it so browsers don't read it as local time. */
+function toIsoDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const zoned = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
+    ? `${value.replace(' ', 'T')}Z`
+    : value;
+  const date = new Date(zoned);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }

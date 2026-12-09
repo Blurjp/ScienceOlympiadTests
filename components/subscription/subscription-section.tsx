@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { UpgradeButton } from './upgrade-button';
@@ -30,26 +30,33 @@ export function SubscriptionSection({
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
 
+  const router = useRouter();
+  // The retry outlives effect cleanups (clearing the URL param re-runs the
+  // effect) but never outlives the component.
+  const retryRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (retryRef.current !== null) window.clearTimeout(retryRef.current);
+  }, []);
+
   // Check for success param
   useEffect(() => {
     if (searchParams.get('subscription') === 'success') {
       setShowSuccess(true);
-      // Pull the fresh subscription status (set by the webhook) into the session
-      updateSession();
       // The webhook may not have arrived when the user first landed here —
-      // retry once shortly after so the upgrade is picked up without waiting
-      // out the JWT subscription refresh throttle.
-      const retry = setTimeout(() => updateSession(), 3000);
+      // retry once shortly after. The plan card is rendered from server
+      // props, so refresh server components, not only the session.
+      void updateSession();
+      router.refresh();
+      retryRef.current = window.setTimeout(() => {
+        void updateSession();
+        router.refresh();
+      }, 3000);
       // Remove the param from URL after showing
-      const timeout = setTimeout(() => {
+      window.setTimeout(() => {
         window.history.replaceState({}, '', '/profile');
       }, 100);
-      return () => {
-        clearTimeout(retry);
-        clearTimeout(timeout);
-      };
     }
-  }, [searchParams, updateSession]);
+  }, [searchParams, router, updateSession]);
 
   // Fetch usage for free users
   useEffect(() => {
@@ -95,7 +102,11 @@ export function SubscriptionSection({
         {showSuccess && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 text-emerald-800">
             <CheckCircle2 className="h-5 w-5" />
-            <span>Welcome to Pro! Your subscription is now active.</span>
+            <span>
+              {isPro
+                ? 'Welcome to Pro! Your subscription is now active.'
+                : 'Payment received — your subscription is being activated. This page will update shortly.'}
+            </span>
           </div>
         )}
 

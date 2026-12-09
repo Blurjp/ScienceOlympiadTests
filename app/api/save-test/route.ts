@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { saveTest, getTestOwner } from '@/lib/database';
+import { saveTest, TestWriteForbiddenError } from '@/lib/database';
+import { isValidTestPayload } from '@/lib/test-validation';
 import { Test } from '@/lib/types';
 import { mapDifficultyForDatabase } from '@/lib/difficulty';
 import { isAdminEmail } from '@/lib/admin-auth';
@@ -23,30 +24,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate test data
-    if (!test.id || !test.title || !test.questions || !Array.isArray(test.questions)) {
+    // Validate test data: every field is typed and size-capped before it can
+    // reach SQL, so a malformed payload is a 400 rather than a generic 500.
+    if (!isValidTestPayload(test)) {
       return NextResponse.json(
         { error: 'Invalid test data structure' },
         { status: 400 }
       );
     }
 
-    // Ownership check: an existing test can only be overwritten by its
-    // owner or an admin
     const session = await auth();
     const userId = session?.user?.id;
-    const existing = await getTestOwner(test.id);
-    if (
-      existing &&
-      existing.userId &&
-      existing.userId !== userId &&
-      !(session?.user?.email && isAdminEmail(session.user.email))
-    ) {
+    if (!userId) {
       return NextResponse.json(
-        { error: 'You do not have permission to modify this test' },
-        { status: 403 }
+        { error: 'Sign in to save a test to your library' },
+        { status: 401 }
       );
     }
+    const isAdmin = Boolean(session.user.email && isAdminEmail(session.user.email));
 
     // Map competition level to database-compatible difficulty
     const testToSave = {
@@ -56,8 +51,11 @@ export async function POST(request: NextRequest) {
 
     // Save test to database, attributing it to the signed-in user
     try {
-      await saveTest(testToSave, undefined, undefined, userId);
+      await saveTest(testToSave, undefined, undefined, userId, false, { isAdmin });
     } catch (dbError) {
+      if (dbError instanceof TestWriteForbiddenError) {
+        return NextResponse.json({ error: dbError.message }, { status: 403 });
+      }
       console.error('Database error:', dbError);
       return NextResponse.json(
         { error: 'Failed to save test to database' },

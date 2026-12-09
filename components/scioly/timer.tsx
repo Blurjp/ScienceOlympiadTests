@@ -24,25 +24,37 @@ export function Timer({
   timeRemaining,
 }: TimerProps) {
   const hasTriggeredTimeUp = useRef(false);
+  const callbacks = useRef({ onTimeUpdate, onTimeUp, timeRemaining });
 
   useEffect(() => {
-    if (!isRunning || timeRemaining <= 0) return;
+    callbacks.current = { onTimeUpdate, onTimeUp, timeRemaining };
+  }, [onTimeUpdate, onTimeUp, timeRemaining]);
 
-    const interval = setInterval(() => {
-      const newTime = timeRemaining - 1;
-      onTimeUpdate(newTime);
+  useEffect(() => {
+    if (!isRunning || callbacks.current.timeRemaining <= 0) return;
 
-      // Trigger onTimeUp when timer reaches 0
-      if (newTime === 0 && onTimeUp && !hasTriggeredTimeUp.current) {
+    let lastTime = callbacks.current.timeRemaining;
+    const deadline = Date.now() + lastTime * 1000;
+    const update = () => {
+      const newTime = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      if (newTime === lastTime) return;
+      lastTime = newTime;
+      callbacks.current.onTimeUpdate(newTime);
+      if (newTime === 0 && !hasTriggeredTimeUp.current) {
         hasTriggeredTimeUp.current = true;
-        onTimeUp();
+        callbacks.current.onTimeUp?.();
       }
-    }, 1000);
+    };
 
-    return () => clearInterval(interval);
-  }, [isRunning, timeRemaining, onTimeUpdate, onTimeUp]);
+    const interval = setInterval(update, 1000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [isRunning]);
 
-  const percentage = (timeRemaining / totalTime) * 100;
+  const percentage = totalTime > 0 ? (timeRemaining / totalTime) * 100 : 0;
   const isLowTime = percentage < 20;
   const isMediumTime = percentage < 50 && percentage >= 20;
 

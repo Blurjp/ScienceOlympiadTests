@@ -12,7 +12,11 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setIsLoading(true)
     try {
-      await signIn("google", { callbackUrl: "/" })
+      // Return the visitor to the page they were sent from (same-origin paths only)
+      const requested = new URLSearchParams(window.location.search).get("callbackUrl")
+      const callbackUrl =
+        requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/"
+      await signIn("google", { callbackUrl })
     } catch (error) {
       console.error("Error signing in:", error)
       setIsLoading(false)

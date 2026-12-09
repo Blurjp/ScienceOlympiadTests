@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { questionAnswerKey } from '@/lib/utils';
 
 interface QuestionDisplayProps {
   question: Question;
@@ -29,6 +30,8 @@ export function QuestionDisplay({
       onAnswerChange(option);
     }
   };
+
+  const key = questionAnswerKey(question);
 
   return (
     <Card>
@@ -59,8 +62,8 @@ export function QuestionDisplay({
             {question.options.map((option, index) => {
               const optionLabel = String.fromCharCode(65 + index); // A, B, C, D
               const isSelected = userAnswer === option;
-              const isCorrectOption = showResults && option === question.correctAnswer;
-              const isWrongSelection = showResults && isSelected && !isCorrect;
+              const isCorrectOption = showResults && option === key;
+              const isWrongSelection = showResults && key && isSelected && !isCorrect;
 
               return (
                 <button
@@ -118,23 +121,25 @@ export function QuestionDisplay({
               placeholder="Type your answer here..."
               rows={4}
               className={
-                showResults
+                showResults && key
                   ? isCorrect
                     ? 'border-green-500 bg-green-50'
                     : 'border-red-500 bg-red-50'
                   : ''
               }
             />
-            {showResults && (
+            {showResults && key && (
               <div className="mt-3 rounded-md bg-gray-50 p-3">
                 <p className="text-sm font-medium text-gray-700">Correct Answer:</p>
-                <p className="mt-1 text-sm text-gray-900">{question.correctAnswer}</p>
+                {/* The resolved key reads as an answer ("B) Venus"), not a bare letter */}
+                <p className="mt-1 text-sm text-gray-900">{key}</p>
               </div>
             )}
           </div>
         )}
 
-        {showResults && (
+        {showResults && !key && <p className="mt-4 text-sm text-gray-600">No answer key — ungraded</p>}
+        {showResults && key && (
           <div className={`mt-4 rounded-md p-3 ${isCorrect ? 'bg-green-50' : 'bg-red-50'}`}>
             <p className={`text-sm font-medium ${isCorrect ? 'text-green-800' : 'text-red-800'}`}>
               {isCorrect ? '✓ Correct' : '✗ Incorrect'}

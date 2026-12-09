@@ -8,7 +8,7 @@ import { TestViewer } from '@/components/scioly/test-viewer';
 import { ResultsScreen } from '@/components/scioly/results-screen';
 import { ExportPdfButton } from '@/components/scioly/export-pdf-button';
 import { ProFeatureModal } from '@/components/subscription/pro-feature-modal';
-import { getActivePromotion } from '@/lib/promotion';
+import { getActivePromotion, type ActivePromotion } from '@/lib/promotion';
 import {
   loadGeneratorPrefs,
   saveGeneratorPrefs,
@@ -100,9 +100,11 @@ function SaveWarningBanner({
 interface HomePageProps {
   initialTests: TestSummary[];
   initialTopics: string[];
+  /** Decided by the server page, so server-only promo overrides are honoured. */
+  promotion?: ActivePromotion | null;
 }
 
-export default function HomePage({ initialTests, initialTopics }: HomePageProps) {
+export default function HomePage({ initialTests, initialTopics, promotion: serverPromotion }: HomePageProps) {
   const { data: session } = useSession();
   const router = useRouter();
   const pathname = usePathname();
@@ -680,6 +682,12 @@ export default function HomePage({ initialTests, initialTopics }: HomePageProps)
           title: 'You\u2019ve used all 5 free tests this month',
           body: 'Your free limit resets on the 1st of next month. Upgrade to Pro for unlimited AI test generations — or compare the plans first.',
         });
+      } else if (result.upgradeRequired) {
+        // Decided by the server: a cached test of this size is still free
+        setLimitModal({
+          title: 'Larger tests are a Pro feature',
+          body: result.message || 'Free plan exam-inspired tests are limited to 20 questions. Upgrade to Pro to generate up to 40 questions.',
+        });
       } else {
         alert(result.error || 'Failed to generate test. Please try again.');
       }
@@ -693,7 +701,7 @@ export default function HomePage({ initialTests, initialTopics }: HomePageProps)
 
   // Get selected source info for display
   const selectedSourceInfo = pdfSources.find(s => s.id === selectedPdfSource);
-  const promotion = getActivePromotion();
+  const promotion = serverPromotion !== undefined ? serverPromotion : getActivePromotion();
 
   // Render based on current view
   if (currentView === 'test' && selectedTest) {
@@ -765,7 +773,7 @@ export default function HomePage({ initialTests, initialTopics }: HomePageProps)
                 {promotion.name}: {promotion.percentOff}% off Pro &amp; the Season Pass
               </span>{' '}
               — ends{' '}
-              {promotion.endsAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              {promotion.endsAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}
             </p>
             <Link href="/pricing">
               <Button size="sm" variant="default">View the deal</Button>
@@ -946,7 +954,7 @@ export default function HomePage({ initialTests, initialTopics }: HomePageProps)
                     id="pdf-count"
                     type="number"
                     min="5"
-                    max="50"
+                    max="40"
                     value={pdfQuestionCount}
                     onChange={(e) => setPdfQuestionCount(parseInt(e.target.value) || 20)}
                     className="mt-1"

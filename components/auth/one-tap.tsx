@@ -67,10 +67,16 @@ export function OneTap({ clientId }: { clientId?: string }) {
         cancel_on_tap_outside: false,
         callback: async (response) => {
           try {
-            await signIn("google-one-tap", {
+            // signIn(..., { redirect: false }) resolves with an `error`
+            // field instead of throwing when the server rejects the token.
+            const result = await signIn("google-one-tap", {
               credential: response.credential,
               redirect: false,
             })
+            if (result?.error) {
+              console.error("One Tap sign-in failed:", result.error)
+              return
+            }
             // Refresh server components (header etc.) to reflect the session
             router.refresh()
           } catch (error) {
@@ -87,8 +93,12 @@ export function OneTap({ clientId }: { clientId?: string }) {
       'script[src="https://accounts.google.com/gsi/client"]'
     )
     if (existing) {
-      // Script tag present (e.g. effect re-ran after status change)
+      // Script tag present (e.g. effect re-ran after status change). It may
+      // still be loading, in which case this run's `start` has to run on load.
       start()
+      if (!window.google?.accounts?.id) {
+        existing.addEventListener("load", start, { once: true })
+      }
     } else {
       const script = document.createElement("script")
       script.src = "https://accounts.google.com/gsi/client"

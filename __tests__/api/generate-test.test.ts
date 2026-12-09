@@ -22,9 +22,11 @@ jest.mock('@/lib/utils', () => ({
 }));
 
 import { searchQuestions, saveTest } from '@/lib/database';
+import { auth } from '@/auth';
 
 const mockSearchQuestions = searchQuestions as jest.MockedFunction<typeof searchQuestions>;
 const mockSaveTest = saveTest as jest.MockedFunction<typeof saveTest>;
+const mockAuth = auth as jest.MockedFunction<typeof auth>;
 
 function createMockRequest(body: object): NextRequest {
   return new NextRequest('http://localhost:3000/api/generate-test', {
@@ -198,23 +200,34 @@ describe('POST /api/generate-test', () => {
       expect(data.totalPoints).toBe(20); // 5 + 10 + 5
     });
 
-    test('saves test to database', async () => {
+    test('keeps an anonymous generation private (no unauthenticated writes to the public library)', async () => {
       mockSearchQuestions.mockResolvedValue(sampleQuestions as any);
       mockSaveTest.mockResolvedValue(undefined);
 
-      const request = createMockRequest({ topic: 'Anatomy' });
-      await POST(request);
+      await POST(createMockRequest({ topic: 'Anatomy' }));
 
-      expect(mockSaveTest).toHaveBeenCalledTimes(1);
       expect(mockSaveTest).toHaveBeenCalledWith(
-        expect.objectContaining({
-          topic: 'Anatomy',
-          questions: expect.any(Array),
-        }),
+        expect.objectContaining({ topic: 'Anatomy' }),
         undefined,
         undefined,
         undefined,
-        true // AI-generated tests publish to the shared public library
+        false
+      );
+    });
+
+    test('publishes a signed-in generation to the shared public library', async () => {
+      mockSearchQuestions.mockResolvedValue(sampleQuestions as any);
+      mockSaveTest.mockResolvedValue(undefined);
+      mockAuth.mockResolvedValueOnce({ user: { id: 'user-1' } } as never);
+
+      await POST(createMockRequest({ topic: 'Anatomy' }));
+
+      expect(mockSaveTest).toHaveBeenCalledWith(
+        expect.objectContaining({ topic: 'Anatomy' }),
+        undefined,
+        undefined,
+        'user-1',
+        true
       );
     });
   });

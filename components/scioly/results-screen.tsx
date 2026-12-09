@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Test, UserAnswer, TestResult } from '@/lib/types';
 import { QuestionDisplay } from './question-display';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { calculateScore, formatTime } from '@/lib/utils';
+import { calculateScore, formatTime, isQuestionAnswerCorrect, questionAnswerKey } from '@/lib/utils';
 import {
   Trophy,
   Clock,
@@ -42,15 +42,18 @@ export function ResultsScreen({
     test.questions
   );
   const hasSavedResult = useRef(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const percentage = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 0;
+  const gradedQuestions = test.questions.filter(questionAnswerKey).length;
 
   // Save result to database on mount
   useEffect(() => {
-    if (hasSavedResult.current) return;
+    if (hasSavedResult.current || totalPoints === 0) return;
     hasSavedResult.current = true;
 
     const saveResult = async () => {
       try {
-        await fetch('/api/save-result', {
+        const response = await fetch('/api/save-result', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -58,21 +61,22 @@ export function ResultsScreen({
             userId,
             score,
             totalPoints,
-            percentage: Math.round((score / totalPoints) * 100),
+            percentage,
             correctAnswers,
-            totalQuestions: test.questions.length,
+            totalQuestions: gradedQuestions,
             timeSpent,
           }),
         });
+        if (!response.ok) setSaveFailed(true);
       } catch (error) {
         console.error('Error saving test result:', error);
+        setSaveFailed(true);
       }
     };
 
     saveResult();
-  }, [test.id, userId, score, totalPoints, correctAnswers, timeSpent, test.questions.length]);
+  }, [test.id, userId, score, totalPoints, percentage, correctAnswers, timeSpent, gradedQuestions]);
 
-  const percentage = Math.round((score / totalPoints) * 100);
   const passingGrade = 70;
   const passed = percentage >= passingGrade;
 
@@ -117,6 +121,7 @@ export function ResultsScreen({
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-gray-900">Test Results</h1>
           <p className="mt-2 text-gray-600">{test.title}</p>
+          {saveFailed && <p role="status">This attempt could not be saved to your history.</p>}
         </div>
 
         {/* Summary Card */}
@@ -133,10 +138,10 @@ export function ResultsScreen({
                 <div className="mb-4">
                   <div className="flex items-baseline gap-2">
                     <span className="text-5xl font-bold text-blue-600">
-                      {percentage}%
+                      {totalPoints > 0 ? `${percentage}%` : 'Ungraded'}
                     </span>
                     <span className="text-2xl font-semibold text-gray-600">
-                      ({getGrade(percentage)})
+                      {totalPoints > 0 && `(${getGrade(percentage)})`}
                     </span>
                   </div>
                   <Progress value={percentage} max={100} className="mt-4" />
@@ -152,7 +157,7 @@ export function ResultsScreen({
                   <div className="flex justify-between">
                     <span className="text-gray-600">Questions Correct:</span>
                     <span className="font-semibold">
-                      {correctAnswers} / {test.questions.length}
+                      {correctAnswers} / {gradedQuestions}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -168,7 +173,7 @@ export function ResultsScreen({
                     passed ? 'bg-green-50' : 'bg-red-50'
                   }`}
                 >
-                  {passed ? (
+                  {totalPoints === 0 ? <p>No answer key is available for this test.</p> : passed ? (
                     <>
                       <CheckCircle className="mx-auto h-12 w-12 text-green-600" />
                       <p className="mt-3 text-lg font-semibold text-green-900">
@@ -218,9 +223,7 @@ export function ResultsScreen({
               const userAnswer = userAnswers.find(
                 (ua) => ua.questionId === question.id
               );
-              const isCorrect =
-                userAnswer?.answer.trim().toLowerCase() ===
-                question.correctAnswer.trim().toLowerCase();
+              const isCorrect = isQuestionAnswerCorrect(userAnswer?.answer ?? '', question);
 
               return (
                 <div key={question.id}>
@@ -232,12 +235,12 @@ export function ResultsScreen({
                     showResults={true}
                     isCorrect={isCorrect}
                   />
-                  <div className="mt-2 flex justify-end">
+                  {questionAnswerKey(question) && <div className="mt-2 flex justify-end">
                     <ExplainAnswerButton
                       question={question}
                       userAnswer={userAnswer?.answer || ''}
                     />
-                  </div>
+                  </div>}
                 </div>
               );
             })}

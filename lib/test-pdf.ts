@@ -76,8 +76,19 @@ const CHAR_REPLACEMENTS: Record<string, string> = {
   '\u00D7': 'x',
   '\u00F7': '/',
   '\u03BC': 'u', // micro
-  '\u00B0C': ' C',
-  '\u00B0': ' degrees',
+  '\u00B5': 'u', // micro sign
+  '\u2212': '-', // minus sign: "−285.8 kJ" must not lose its sign
+  '\u00B0': '\u00B0', // degree sign is WinAnsi-encodable
+  // Superscripts/subscripts: "10²³" must not become "1023"
+  '\u2070': '^0', '\u00B9': '^1', '\u00B2': '^2', '\u00B3': '^3', '\u2074': '^4',
+  '\u2075': '^5', '\u2076': '^6', '\u2077': '^7', '\u2078': '^8', '\u2079': '^9',
+  '\u207A': '^+', '\u207B': '^-',
+  '\u2080': '_0', '\u2081': '_1', '\u2082': '_2', '\u2083': '_3', '\u2084': '_4',
+  '\u2085': '_5', '\u2086': '_6', '\u2087': '_7', '\u2088': '_8', '\u2089': '_9',
+  // Common Greek letters
+  '\u03B1': 'alpha', '\u03B2': 'beta', '\u03B3': 'gamma', '\u03B4': 'delta', '\u0394': 'Delta',
+  '\u03B5': 'epsilon', '\u03B8': 'theta', '\u03BB': 'lambda', '\u03C0': 'pi', '\u03C1': 'rho',
+  '\u03C3': 'sigma', '\u03A3': 'Sigma', '\u03C6': 'phi', '\u03C9': 'omega', '\u03A9': 'Omega',
 };
 
 /**

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe, getStripe, getSeasonEnd } from '@/lib/stripe';
 import { getUserByStripeCustomerId, getUserById, updateUserSubscription } from '@/lib/database';
+import { isCurrentSubscription } from '@/lib/subscription-events';
 import Stripe from 'stripe';
 
 /**
@@ -22,6 +23,44 @@ async function resolveUserId(
     if (user) return user.id;
   }
   return undefined;
+}
+
+/**
+ * The subscription an invoice belongs to. Stripe moved this from
+ * `invoice.subscription` to `invoice.parent.subscription_details`; which shape
+ * arrives is decided by the webhook endpoint's API version, not by this SDK,
+ * so both are read. Undefined for invoices that are not about a subscription
+ * (one-off or manual invoices).
+ */
+function resolveInvoiceSubscriptionId(
+  invoice: Stripe.Invoice
+): string | undefined {
+  const parent = invoice.parent;
+  // Stripe's Parent.type is 'subscription_details' | 'quote_details'
+  if (parent && parent.type !== 'subscription_details') return undefined;
+
+  const fromParent = parent?.subscription_details?.subscription;
+  if (typeof fromParent === 'string') return fromParent;
+  if (fromParent?.id) return fromParent.id;
+
+  const legacy = (invoice as unknown as { subscription?: string | { id: string } }).subscription;
+  return typeof legacy === 'string' ? legacy : legacy?.id;
+}
+
+/**
+ * True when the user already holds a live subscription that was created after
+ * this checkout. A retried Season Pass checkout must not replace a newer
+ * subscription with the pass. Lookup failures propagate so Stripe retries the
+ * event instead of letting a stale checkout through.
+ */
+async function hasNewerSubscription(
+  userId: string,
+  checkoutCreated: number
+): Promise<boolean> {
+  const user = await getUserById(userId);
+  if (!user?.subscriptionId || user.subscriptionStatus !== 'active') return false;
+  const current = await stripe.subscriptions.retrieve(user.subscriptionId);
+  return current.created > checkoutCreated;
 }
 
 export async function POST(request: NextRequest) {
@@ -65,11 +104,13 @@ export async function POST(request: NextRequest) {
             : session.customer?.id;
 
           const userId = await resolveUserId(customerId, session.metadata?.userId);
-          if (userId) {
+          if (userId && !(await hasNewerSubscription(userId, session.created))) {
             await updateUserSubscription(userId, {
               subscriptionStatus: 'active',
               subscriptionId: null,
               subscriptionCurrentPeriodEnd: getSeasonEnd(new Date(session.created * 1000)).toISOString(),
+              // A pass never renews; do not inherit a subscription's cancel flag
+              subscriptionCancelAtPeriodEnd: null,
             });
           }
         } else if (session.mode === 'subscription' && session.customer) {
@@ -84,7 +125,9 @@ export async function POST(request: NextRequest) {
               ? session.subscription
               : session.subscription?.id;
 
-            if (subscriptionId) {
+            // A retried checkout for a plan the user no longer relies on must
+            // not overwrite a newer subscription or a Season Pass.
+            if (subscriptionId && (await isCurrentSubscription(userId, subscriptionId))) {
               const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
                 expand: ['items.data'],
               }) as Stripe.Subscription;
@@ -99,7 +142,7 @@ export async function POST(request: NextRequest) {
                 subscriptionCurrentPeriodEnd: currentPeriodEnd
                   ? new Date(currentPeriodEnd * 1000).toISOString()
                   : undefined,
-              });
+              }, { subscriptionId: subscription.id });
             }
           }
         }
@@ -113,7 +156,7 @@ export async function POST(request: NextRequest) {
           : subscription.customer.id;
 
         const userId = await resolveUserId(customerId, subscription.metadata?.userId);
-        if (userId) {
+        if (userId && (await isCurrentSubscription(userId, subscription.id))) {
           let status: 'free' | 'active' | 'canceled' | 'past_due' = 'free';
 
           switch (subscription.status) {
@@ -142,7 +185,7 @@ export async function POST(request: NextRequest) {
             subscriptionCurrentPeriodEnd: currentPeriodEnd
               ? new Date(currentPeriodEnd * 1000).toISOString()
               : undefined,
-          });
+          }, { subscriptionId: subscription.id });
         }
         break;
       }
@@ -154,14 +197,14 @@ export async function POST(request: NextRequest) {
           : subscription.customer.id;
 
         const userId = await resolveUserId(customerId, subscription.metadata?.userId);
-        if (userId) {
+        if (userId && (await isCurrentSubscription(userId, subscription.id))) {
           await updateUserSubscription(userId, {
             subscriptionStatus: 'free',
             // null explicitly clears these columns (undefined would skip them)
             subscriptionId: null,
             subscriptionCurrentPeriodEnd: null,
             subscriptionCancelAtPeriodEnd: null,
-          });
+          }, { subscriptionId: subscription.id, allowUnset: false });
         }
         break;
       }
@@ -172,12 +215,18 @@ export async function POST(request: NextRequest) {
           ? invoice.customer
           : invoice.customer?.id;
 
-        if (customerId) {
+        const failedSubscriptionId = resolveInvoiceSubscriptionId(invoice);
+
+        // An invoice that is not about a subscription says nothing about the
+        // user's plan: leave a Season Pass or a live subscription untouched.
+        if (customerId && failedSubscriptionId) {
           const userId = await resolveUserId(customerId, undefined);
-          if (userId) {
+          if (userId && (await isCurrentSubscription(userId, failedSubscriptionId))) {
             await updateUserSubscription(userId, {
               subscriptionStatus: 'past_due',
-            });
+              // Link the plan when adopting one, so stale events can be told apart
+              subscriptionId: failedSubscriptionId,
+            }, { subscriptionId: failedSubscriptionId });
           }
         }
         break;
@@ -189,15 +238,13 @@ export async function POST(request: NextRequest) {
           ? invoice.customer
           : invoice.customer?.id;
 
-        // Get subscription from parent.subscription_details (new Stripe SDK structure)
-        const subscriptionData = invoice.parent?.subscription_details?.subscription;
-        const subscriptionId = typeof subscriptionData === 'string'
-          ? subscriptionData
-          : subscriptionData?.id;
+        // Works for both the current (invoice.parent) and legacy
+        // (invoice.subscription) payload shapes; see resolveInvoiceSubscriptionId.
+        const subscriptionId = resolveInvoiceSubscriptionId(invoice);
 
         if (customerId && subscriptionId) {
           const userId = await resolveUserId(customerId, undefined);
-          if (userId) {
+          if (userId && (await isCurrentSubscription(userId, subscriptionId))) {
             const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
               expand: ['items.data'],
             }) as Stripe.Subscription;
@@ -207,10 +254,11 @@ export async function POST(request: NextRequest) {
 
             await updateUserSubscription(userId, {
               subscriptionStatus: 'active',
+              subscriptionId,
               subscriptionCurrentPeriodEnd: currentPeriodEnd
                 ? new Date(currentPeriodEnd * 1000).toISOString()
                 : undefined,
-            });
+            }, { subscriptionId });
           }
         }
         break;

@@ -209,7 +209,7 @@ function stripAllPrefixes(text: string): string {
     prev = result;
     result = result
       .replace(/^\(?[A-Da-d][).:\]]\)?\s*/, '') // Handles A) A. A: (A) [A]
-      .replace(/^\d+[).:\]]\s*/, '')            // Handles 1) 1. 1: for numbered options
+      .replace(/^\d+(?:[):\]]\s*|\.\s+)/, '')   // A bare decimal point is not a label
       .trim();
   }
   return result;
@@ -326,8 +326,11 @@ export function validateAndRepairQuestion(question: QuestionForValidation): Ques
   }
 
   // 4. Ensure points has valid value
-  if (!repaired.points || repaired.points < 1) {
-    repaired.points = repaired.type === 'short-answer' ? 2 : 1;
+  const points = Number(repaired.points);
+  if (repaired.points !== points || !Number.isFinite(points) || points < 1) {
+    repaired.points = Number.isFinite(points) && points >= 1
+      ? points
+      : repaired.type === 'short-answer' ? 2 : 1;
     wasRepaired = true;
   }
 
@@ -395,7 +398,18 @@ export function validateAndRepairQuestions(questions: QuestionForValidation[]): 
   let totalRepairs = 0;
 
   for (let i = 0; i < questions.length; i++) {
-    const { repaired, wasRepaired, issues, rejected } = validateAndRepairQuestion(questions[i]);
+    let outcome: ReturnType<typeof validateAndRepairQuestion>;
+    try {
+      outcome = validateAndRepairQuestion(questions[i]);
+    } catch (error) {
+      // A malformed item (non-string fields) is rejected on its own; it must
+      // not abort the whole generation after the completion was already billed.
+      const issues = [`Malformed question: ${error instanceof Error ? error.message : 'invalid shape'}`];
+      rejectedQuestions.push({ original: questions[i], issues });
+      allIssues.push(...issues.map(issue => `Q${i + 1}: ${issue}`));
+      continue;
+    }
+    const { repaired, wasRepaired, issues, rejected } = outcome;
 
     if (issues.length > 0) {
       allIssues.push(...issues.map(issue => `Q${i + 1}: ${issue}`));

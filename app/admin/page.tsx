@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { signIn } from 'next-auth/react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { signIn, signOut } from 'next-auth/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -226,12 +226,21 @@ export default function AdminPage() {
   const [emailPreview, setEmailPreview] = useState<WinBackEmailPreview | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
 
-  // Default to "all selected" whenever a fresh audience loads
+  // Default to "all selected" when the audience itself changes; refreshing the
+  // same audience must keep the admin's cherry-picked selection.
+  const audienceSignature = useRef<string | null>(null);
   useEffect(() => {
     if (winBack?.candidates) {
-      setSelectedUserIds(new Set(winBack.candidates.map((c) => c.id)));
+      const signature = winBack.candidates.map((c) => c.id).sort().join(',');
+      if (audienceSignature.current !== signature) {
+        audienceSignature.current = signature;
+        setSelectedUserIds(new Set(winBack.candidates.map((c) => c.id)));
+      }
     }
   }, [winBack]);
+
+  // Only the most recently requested email preview may update the modal
+  const previewRequest = useRef(0);
 
   const selectedCount = winBack
     ? Array.from(selectedUserIds).filter((id) => winBack.candidates.some((c) => c.id === id)).length
@@ -254,6 +263,7 @@ export default function AdminPage() {
   };
 
   const previewEmailFor = async (userId: string) => {
+    const requestId = ++previewRequest.current;
     setPreviewLoadingId(userId);
     setEmailPreview(null);
     try {
@@ -262,6 +272,7 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ previewUserId: userId, note: winBackNote }),
       });
+      if (requestId !== previewRequest.current) return;
       if (response.ok) {
         setEmailPreview(await response.json());
       } else {
@@ -303,7 +314,9 @@ export default function AdminPage() {
         body: JSON.stringify({
           dryRun,
           note: winBackNote,
-          limit: 50,
+          // The server looks through the whole audience whenever recipients are
+          // named; the limit only matters for an unfiltered send.
+          limit: winBack?.audienceCount ?? 50,
           userIds: Array.from(selectedUserIds),
         }),
       });
@@ -364,6 +377,9 @@ export default function AdminPage() {
 
   const handleLogout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' });
+    // Google-session admins must also end that session, or the next auth
+    // check simply lets them straight back in.
+    await signOut({ redirect: false });
     setIsAuthenticated(false);
     setStats(null);
     setUsageByDay([]);

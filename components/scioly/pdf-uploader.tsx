@@ -6,6 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Upload, FileText, Loader2, AlertCircle } from 'lucide-react';
 
+// Browsers report an empty type for valid PDFs on some platforms, so accept by extension too.
+const isPdfFile = (file: File) =>
+  file.type === 'application/pdf' || file.type === '' || /\.pdf$/i.test(file.name);
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
 interface TestInfo {
   title: string | null;
   topic: string | null;
@@ -39,10 +44,11 @@ export function PDFUploader({ onQuestionsExtracted }: PDFUploaderProps) {
     e.stopPropagation();
     setDragActive(false);
     setError(null);
+    setErrorDetails(null);
 
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
-      if (file.type === 'application/pdf') {
+      if (isPdfFile(file)) {
         setSelectedFile(file);
       } else {
         setError('Please upload a PDF file');
@@ -52,19 +58,26 @@ export function PDFUploader({ onQuestionsExtracted }: PDFUploaderProps) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
+    setErrorDetails(null);
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      if (file.type === 'application/pdf') {
+      if (isPdfFile(file)) {
         setSelectedFile(file);
       } else {
         setError('Please upload a PDF file');
       }
     }
+    // Allow picking the same file again to retry
+    e.target.value = '';
   };
 
   const handleUpload = async () => {
     if (!selectedFile) {
       setError('Please select a file first');
+      return;
+    }
+    if (selectedFile.size > MAX_PDF_BYTES) {
+      setError('File is too large. Please upload a PDF under 10 MB.');
       return;
     }
 
@@ -121,7 +134,7 @@ export function PDFUploader({ onQuestionsExtracted }: PDFUploaderProps) {
       });
 
       if (!response.ok) {
-        setError(result.error || 'Failed to parse PDF');
+        setError(response.status === 401 ? 'Sign in to parse a PDF' : (result.error || 'Failed to parse PDF'));
         setErrorDetails(result.details ? `${result.details}${result.step ? ` (Step: ${result.step})` : ''}` : null);
         setIsParsing(false);
         return;

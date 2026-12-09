@@ -4,21 +4,26 @@
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/save-test/route';
 
-// Mock the auth module (anonymous by default)
+const mockSession: { user: { id: string; email: string } } | null = null;
+
+// Mock the auth module (signed in as user-1 unless a test says otherwise)
 jest.mock('@/auth', () => ({
-  auth: jest.fn().mockResolvedValue(null),
+  auth: jest.fn(() => Promise.resolve(mockSession)),
 }));
 
 // Mock the database module
-jest.mock('@/lib/database', () => ({
-  saveTest: jest.fn(),
-  getTestOwner: jest.fn(),
-}));
+jest.mock('@/lib/database', () => {
+  class TestWriteForbiddenError extends Error {}
+  return { saveTest: jest.fn(), TestWriteForbiddenError };
+});
 
-import { saveTest, getTestOwner } from '@/lib/database';
+import { saveTest, TestWriteForbiddenError } from '@/lib/database';
+import { auth } from '@/auth';
 
 const mockSaveTest = saveTest as jest.MockedFunction<typeof saveTest>;
-const mockGetTestOwner = getTestOwner as jest.MockedFunction<typeof getTestOwner>;
+const mockAuth = auth as jest.MockedFunction<typeof auth>;
+
+const signedIn = { user: { id: 'user-1', email: 'user-1@example.com' } };
 
 function createMockRequest(body: object): NextRequest {
   return new NextRequest('http://localhost:3000/api/save-test', {
@@ -33,8 +38,8 @@ function createMockRequest(body: object): NextRequest {
 describe('POST /api/save-test', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // New test IDs by default (no existing owner)
-    mockGetTestOwner.mockResolvedValue(null);
+    mockAuth.mockResolvedValue(signedIn as never);
+    mockSaveTest.mockResolvedValue(undefined);
   });
 
   const validTest = {
@@ -74,13 +79,26 @@ describe('POST /api/save-test', () => {
       expect(mockSaveTest).toHaveBeenCalledWith({
         ...validTest,
         difficulty: 'Easy', // Mapped from 'Invitational'
-      }, undefined, undefined, undefined);
+      }, undefined, undefined, 'user-1', false, { isAdmin: false });
+    });
+
+    test('rejects anonymous saves with 401 so tests always have an owner', async () => {
+      mockAuth.mockResolvedValue(null as never);
+
+      const response = await POST(createMockRequest({ test: validTest }));
+
+      expect(response.status).toBe(401);
+      expect(mockSaveTest).not.toHaveBeenCalled();
     });
   });
 
   describe('ownership protection', () => {
     test('returns 403 when overwriting a test owned by someone else', async () => {
-      mockGetTestOwner.mockResolvedValue({ userId: 'someone-else' });
+      // Ownership is enforced inside saveTest's transaction (atomically with
+      // the write), so the route only has to surface its rejection.
+      mockSaveTest.mockRejectedValue(
+        new TestWriteForbiddenError('You do not have permission to modify this test')
+      );
 
       const request = createMockRequest({ test: validTest });
       const response = await POST(request);
@@ -88,18 +106,21 @@ describe('POST /api/save-test', () => {
 
       expect(response.status).toBe(403);
       expect(data.error).toBe('You do not have permission to modify this test');
-      expect(mockSaveTest).not.toHaveBeenCalled();
     });
 
-    test('allows overwriting an unowned (legacy) test', async () => {
-      mockGetTestOwner.mockResolvedValue({ userId: null });
-      mockSaveTest.mockResolvedValue(undefined);
+    test('tells the database when the caller is an admin', async () => {
+      process.env.ADMIN_EMAIL = 'admin@example.com';
+      mockAuth.mockResolvedValue({
+        user: { id: 'admin-1', email: 'admin@example.com' },
+      } as never);
 
-      const request = createMockRequest({ test: validTest });
-      const response = await POST(request);
+      const response = await POST(createMockRequest({ test: validTest }));
 
       expect(response.status).toBe(200);
-      expect(mockSaveTest).toHaveBeenCalled();
+      expect(mockSaveTest).toHaveBeenCalledWith(
+        expect.anything(), undefined, undefined, 'admin-1', false, { isAdmin: true }
+      );
+      delete process.env.ADMIN_EMAIL;
     });
   });
 
@@ -151,6 +172,13 @@ describe('POST /api/save-test', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toBe('Invalid test data structure');
+    });
+
+    test('returns 400 when test.questions is empty', async () => {
+      const request = createMockRequest({ test: { ...validTest, questions: [] } });
+      const response = await POST(request);
+
+      expect(response.status).toBe(400);
     });
   });
 

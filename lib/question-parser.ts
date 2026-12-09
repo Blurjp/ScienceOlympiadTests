@@ -1,5 +1,5 @@
 import { Question } from './types';
-import { generateId } from './utils';
+import { generateId, resolveOptionAnswer } from './utils';
 
 type RawQuestion = Record<string, unknown>;
 
@@ -20,21 +20,75 @@ export function normalizeParsedQuestions(rawQuestions: unknown[], defaultCategor
     const parsedPoints = Number(raw.points);
     const points = Number.isFinite(parsedPoints) && parsedPoints > 0 ? parsedPoints : 1;
     const options = Array.isArray(raw.options)
-      ? raw.options.filter((option): option is string => typeof option === 'string')
-      : undefined;
+      ? raw.options.filter((option): option is string => typeof option === 'string' && Boolean(option.trim()))
+      : [];
+    const correctAnswer = typeof raw.correctAnswer === 'string' ? raw.correctAnswer : '';
+    const type = normalizeQuestionType(raw.type);
+    const incompleteChoice = type === 'multiple-choice' &&
+      new Set(options.map((option) => option.trim().toLowerCase())).size < 2;
+    // When a "multiple choice" item has to become a text question, its key
+    // should read as an answer, not as a labelled option.
+    const stripOptionLabel = (text: string) => text.trim().replace(/^\(?[a-z][).:\]]\s*/i, '');
+    const resolvedChoice = resolveOptionAnswer(correctAnswer, options);
+    // A key that is only a letter ("B") names an option the text question no
+    // longer shows; guessing the remaining option would grade against a
+    // made-up answer, so such an item is left ungraded instead.
+    const isBareLabel = /^\(?[a-z][).:\]]?$/i.test(correctAnswer.trim());
+    const textKey = resolvedChoice
+      ? stripOptionLabel(resolvedChoice)
+      : isBareLabel
+        ? ''
+        : stripOptionLabel(correctAnswer);
 
     return {
       id: generateId(),
-      type: normalizeQuestionType(raw.type),
+      type: incompleteChoice ? 'short-answer' : type,
       question: typeof raw.question === 'string' ? raw.question : '',
-      options: options && options.length > 0 ? options : undefined,
-      correctAnswer: typeof raw.correctAnswer === 'string' ? raw.correctAnswer : '',
+      options: options.length > 0 && !incompleteChoice ? options : undefined,
+      correctAnswer: incompleteChoice ? textKey : type === 'multiple-choice' ? resolvedChoice ?? '' : correctAnswer,
       points,
       category: typeof raw.category === 'string' && raw.category.trim()
         ? raw.category
         : defaultCategory,
     };
   });
+}
+
+/**
+ * Shape one model-produced item into a question the test UI can render and
+ * grade. Returns null for items without usable question text. Model output is
+ * untrusted: a missing `type`, a non-array `options` or a fractional or
+ * negative `points` must not fail the generation or corrupt the saved test.
+ */
+export function normalizeGeneratedQuestion(raw: unknown, fallbackCategory: string): Question | null {
+  const item = (raw && typeof raw === 'object' ? raw : {}) as RawQuestion;
+  if (typeof item.question !== 'string' || !item.question.trim()) return null;
+
+  const options = Array.isArray(item.options)
+    ? item.options.filter((option): option is string => typeof option === 'string' && Boolean(option.trim()))
+    : [];
+  const resolvedType = normalizeQuestionType(
+    typeof item.type === 'string' ? item.type : 'short-answer'
+  );
+  // Two distinct choices are the minimum a test-taker can select between; a
+  // lone option would render nothing to click.
+  const type = resolvedType === 'multiple-choice' &&
+    new Set(options.map((option) => option.trim().toLowerCase())).size < 2
+    ? 'short-answer'
+    : resolvedType;
+  const parsedPoints = Number(item.points);
+
+  return {
+    id: generateId(),
+    type,
+    question: item.question,
+    options: type === 'multiple-choice' ? options : undefined,
+    correctAnswer: typeof item.correctAnswer === 'string' ? item.correctAnswer : '',
+    points: Number.isFinite(parsedPoints) && parsedPoints > 0 ? parsedPoints : 1,
+    category: typeof item.category === 'string' && item.category.trim()
+      ? item.category
+      : fallbackCategory,
+  };
 }
 
 export function parseQuestionsFromText(text: string): Question[] {

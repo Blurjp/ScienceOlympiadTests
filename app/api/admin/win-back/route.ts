@@ -137,9 +137,16 @@ export async function POST(request: NextRequest) {
   }
   const dryRun = body.dryRun !== false;
   const note = (body.note || '').trim().slice(0, 500) || null;
-  const requestedLimit = Math.min(500, Math.max(1, Math.floor(Number(body.limit) || 50)));
   const previewUserId =
     typeof body.previewUserId === 'string' && body.previewUserId ? body.previewUserId : null;
+
+  // A named recipient (a preview, or a cherry-picked send) can sit anywhere in
+  // the audience the admin was shown, so look through the whole audience
+  // instead of its first rows. `limit` then only caps an unfiltered send.
+  const namesRecipients = Boolean(previewUserId) || Array.isArray(body.userIds);
+  const requestedLimit = namesRecipients
+    ? 500
+    : Math.min(500, Math.max(1, Math.floor(Number(body.limit) || 50)));
 
   try {
     const { enriched } = await buildAudience(30, 30, requestedLimit);

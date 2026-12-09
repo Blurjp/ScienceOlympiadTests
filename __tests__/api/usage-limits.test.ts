@@ -50,6 +50,8 @@ import {
   getSubscriptionStatus,
   getUserMonthlyAIGenerations,
   getExamSourceById,
+  getCachedGeneration,
+  logApiUsage,
 } from '@/lib/database';
 
 const mockAuth = auth as jest.MockedFunction<typeof auth>;
@@ -115,7 +117,85 @@ describe('generate-from-pdf — auth + metering', () => {
     expect(response.status).toBe(401);
   });
 
-  test('free user at the monthly limit is blocked before cache/generation (403)', async () => {
+  test('free user at the monthly limit can take a cached test without using quota', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as never);
+    mockSub.mockResolvedValue('free');
+    mockUsage.mockResolvedValue(5);
+    mockSource.mockResolvedValue({ id: 'source-1', topic: 'Anatomy', level: 'State' } as never);
+    jest.mocked(getCachedGeneration).mockResolvedValueOnce({
+      id: 1,
+      cacheKey: 'cached-anatomy',
+      sourceId: 'source-1',
+      questionCount: 1,
+      generatedQuestions: JSON.stringify([
+        { type: 'short-answer', question: 'Which organ pumps blood?', correctAnswer: 'Heart', points: 1 },
+      ]),
+      createdAt: '2026-10-01T00:00:00Z',
+      lastUsedAt: '2026-10-01T00:00:00Z',
+      useCount: 1,
+    });
+
+    const response = await generateFromPdf(
+      makeRequest('/api/generate-from-pdf', { sourceId: 'source-1', questionCount: 1 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, fromCache: true, questionCount: 1 });
+    expect(mockUsage).not.toHaveBeenCalled();
+    expect(logApiUsage).not.toHaveBeenCalled();
+  });
+
+  test('free user can take a cached 30-question test even though new ones that size are Pro-only', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as never);
+    mockSub.mockResolvedValue('free');
+    mockUsage.mockResolvedValue(5);
+    mockSource.mockResolvedValue({ id: 'source-1', topic: 'Anatomy', level: 'State' } as never);
+    jest.mocked(getCachedGeneration).mockResolvedValueOnce({
+      id: 2,
+      cacheKey: 'cached-anatomy-30',
+      sourceId: 'source-1',
+      questionCount: 30,
+      generatedQuestions: JSON.stringify(
+        Array.from({ length: 30 }, (_, index) => ({
+          type: 'short-answer',
+          question: `Which organ ${index + 1} pumps blood?`,
+          correctAnswer: 'Heart',
+          points: 1,
+        }))
+      ),
+      createdAt: '2026-10-01T00:00:00Z',
+      lastUsedAt: '2026-10-01T00:00:00Z',
+      useCount: 1,
+    });
+
+    const response = await generateFromPdf(
+      makeRequest('/api/generate-from-pdf', { sourceId: 'source-1', questionCount: 30 })
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, fromCache: true, questionCount: 30 });
+    expect(mockUsage).not.toHaveBeenCalled();
+    expect(logApiUsage).not.toHaveBeenCalled();
+  });
+
+  test('free user is offered the upgrade for a 30-question test that is not cached', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as never);
+    mockSub.mockResolvedValue('free');
+    mockUsage.mockResolvedValue(0);
+    mockSource.mockResolvedValue({ id: 'source-1', topic: 'Anatomy', level: 'State' } as never);
+
+    const response = await generateFromPdf(
+      makeRequest('/api/generate-from-pdf', { sourceId: 'source-1', questionCount: 30 })
+    );
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).upgradeRequired).toBe(true);
+    // The Pro gate comes first: no quota lookup, no generation, no usage row
+    expect(mockUsage).not.toHaveBeenCalled();
+    expect(logApiUsage).not.toHaveBeenCalled();
+  });
+
+  test('free user at the monthly limit is blocked on a cache miss (403)', async () => {
     mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as never);
     mockSub.mockResolvedValue('free');
     mockUsage.mockResolvedValue(5);

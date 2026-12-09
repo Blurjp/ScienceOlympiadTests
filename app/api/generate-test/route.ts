@@ -53,6 +53,11 @@ export async function POST(request: NextRequest) {
       region,
     } = body;
 
+    if (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > 40 ||
+        !Number.isFinite(timePerQuestion) || timePerQuestion <= 0) {
+      return NextResponse.json({ error: 'Invalid question count or time per question' }, { status: 400 });
+    }
+
     // Search for questions matching criteria
     const filters: any = {};
     if (topic) filters.topic = topic;
@@ -133,10 +138,12 @@ export async function POST(request: NextRequest) {
       questions: newQuestions,
     };
 
-    // Save to database. Template-generated tests are original content, so
-    // they publish to the shared public library.
+    // The question pool contains only public tests, so a signed-in user's
+    // result can join the public library. Anonymous callers still get their
+    // test, but it stays private: an unauthenticated endpoint must not be a
+    // way to fill the public library.
     try {
-      await saveTest(test, undefined, undefined, userId, true);
+      await saveTest(test, undefined, undefined, userId, Boolean(userId));
     } catch (dbError) {
       console.error('Database error:', dbError);
       return NextResponse.json(

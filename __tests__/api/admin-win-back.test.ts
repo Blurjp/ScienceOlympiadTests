@@ -105,6 +105,30 @@ describe('/api/admin/win-back', () => {
       expect(mockSend).not.toHaveBeenCalled();
     });
 
+    it('looks through the whole audience whenever a recipient is named', async () => {
+      mockGetCandidates.mockResolvedValue([candidate]);
+
+      // A preview names one recipient; a cherry-picked send names several.
+      // Neither may be limited to the first rows of the audience the admin saw.
+      await POST(
+        authedRequest('https://example.com/api/admin/win-back', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ previewUserId: 'user-1' }),
+        })
+      );
+      await POST(
+        authedRequest('https://example.com/api/admin/win-back', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ dryRun: true, userIds: ['user-1'], limit: 5 }),
+        })
+      );
+
+      expect(mockGetCandidates).toHaveBeenNthCalledWith(1, expect.objectContaining({ limit: 500 }));
+      expect(mockGetCandidates).toHaveBeenNthCalledWith(2, expect.objectContaining({ limit: 500 }));
+    });
+
     it('returns 404 when previewing a user outside the audience', async () => {
       mockGetCandidates.mockResolvedValue([candidate]);
       const res = await POST(

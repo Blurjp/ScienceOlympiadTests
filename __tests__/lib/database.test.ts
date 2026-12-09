@@ -11,12 +11,20 @@ jest.mock('@libsql/client', () => {
   const mockClient = {
     execute: jest.fn().mockResolvedValue({ rows: [] }),
     batch: jest.fn().mockResolvedValue([]),
+    transaction: jest.fn(),
   };
   return { createClient: jest.fn(() => mockClient) };
 });
 
 import { createClient } from '@libsql/client';
-import { saveTest } from '@/lib/database';
+import {
+  saveTest,
+  searchQuestions,
+  TestWriteForbiddenError,
+  updateUserSubscription,
+  deleteTest,
+  resultsTableCascadesOnTestDelete,
+} from '@/lib/database';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
 
@@ -27,6 +35,7 @@ function getMockClient() {
   return results[results.length - 1].value as {
     execute: jest.Mock;
     batch: jest.Mock;
+    transaction: jest.Mock;
   };
 }
 
@@ -102,12 +111,160 @@ describe('saveTest difficulty mapping', () => {
 
   test('still writes the test, questions, and options in one batch', async () => {
     const statements = await saveAndCapture(buildTest('Regional'), 'user-1');
-    // 1 test insert + 1 question-cleanup delete + 1 question + 2 options
-    expect(statements).toHaveLength(5);
-    expect(statements[0].sql).toContain('INSERT OR REPLACE INTO tests');
-    expect(statements[1].sql).toContain('DELETE FROM questions');
-    expect(statements[2].sql).toContain('INSERT INTO questions');
+    // 1 test insert + 1 question + 2 options
+    expect(statements).toHaveLength(4);
+    expect(statements[0].sql).toContain('INSERT INTO tests');
+    expect(statements[0].sql).not.toContain('OR REPLACE');
+    expect(statements[1].sql).toContain('INSERT INTO questions');
+    expect(statements[2].sql).toContain('INSERT INTO question_options');
     expect(statements[3].sql).toContain('INSERT INTO question_options');
-    expect(statements[4].sql).toContain('INSERT INTO question_options');
+  });
+
+  describe('overwrite protection', () => {
+    const setupTransaction = (owner: string | null | undefined) => {
+      const transaction = {
+        execute: jest.fn().mockResolvedValue({
+          // `undefined` = no row (new test); `null` = row exists without an owner
+          rows: owner === undefined ? [] : [{ user_id: owner }],
+        }),
+        batch: jest.fn().mockResolvedValue([]),
+        commit: jest.fn().mockResolvedValue(undefined),
+        close: jest.fn(),
+      };
+      getMockClient().transaction.mockResolvedValue(transaction);
+      return transaction;
+    };
+
+    test("refuses to overwrite another user's test and writes nothing", async () => {
+      const transaction = setupTransaction('someone-else');
+
+      await expect(
+        saveTest(buildTest('Medium'), undefined, undefined, 'user-1', false, { isAdmin: false })
+      ).rejects.toBeInstanceOf(TestWriteForbiddenError);
+
+      expect(transaction.batch).not.toHaveBeenCalled();
+      expect(transaction.commit).not.toHaveBeenCalled();
+    });
+
+    test('refuses to overwrite an unowned test unless the caller is an admin', async () => {
+      setupTransaction(null);
+
+      await expect(
+        saveTest(buildTest('Medium'), undefined, undefined, 'user-1', false, { isAdmin: false })
+      ).rejects.toBeInstanceOf(TestWriteForbiddenError);
+
+      await expect(
+        saveTest(buildTest('Medium'), undefined, undefined, 'user-1', false, { isAdmin: true })
+      ).resolves.toBeUndefined();
+    });
+
+    test('updates an owned test in place, keeping ownership and visibility', async () => {
+      const transaction = setupTransaction('user-1');
+
+      const test = buildTest('Medium');
+      await saveTest(test, undefined, undefined, 'user-1', false, { isAdmin: false });
+
+      const statements = transaction.batch.mock.calls[0][0];
+      expect(statements[0].sql).toContain('UPDATE tests SET');
+      expect(statements[0].sql).not.toMatch(/is_public|user_id|indexable/);
+      const updateArgs = statements[0].args as any[];
+      // The UPDATE binds year..region in the order its SQL lists them, then the id
+      expect(updateArgs).toEqual([
+        test.year,
+        test.title,
+        test.description,
+        'Medium',
+        test.totalTime,
+        test.totalPoints,
+        test.topic,
+        null,
+        test.id,
+      ]);
+      // Options are removed before their questions so no stale rows linger.
+      expect(statements[1].sql).toContain('DELETE FROM question_options');
+      expect(statements[2].sql).toContain('DELETE FROM questions');
+      expect(statements[3].sql).toContain('INSERT INTO questions');
+      expect(transaction.commit).toHaveBeenCalled();
+    });
+  });
+
+  test('searchQuestions only draws from public tests', async () => {
+    await searchQuestions({});
+
+    const calls = getMockClient().execute.mock.calls;
+    const { sql } = calls[calls.length - 1][0];
+    expect(sql).toContain('WHERE t.is_public = 1');
+  });
+});
+
+describe('updateUserSubscription guard', () => {
+  const lastQuery = () => {
+    const calls = getMockClient().execute.mock.calls;
+    return calls[calls.length - 1][0] as { sql: string; args: unknown[] };
+  };
+
+  test('writes only while the stored subscription is the one that was checked', async () => {
+    getMockClient().execute.mockResolvedValue({ rowsAffected: 1 });
+
+    await expect(
+      updateUserSubscription(
+        'user-1',
+        { subscriptionStatus: 'active', subscriptionId: 'sub_new' },
+        { subscriptionId: 'sub_new' }
+      )
+    ).resolves.toBe(true);
+
+    const query = lastQuery();
+    expect(query.sql).toContain('(subscription_id IS NULL OR subscription_id = ?)');
+    expect(query.args[query.args.length - 1]).toBe('sub_new');
+  });
+
+  test('reports a skipped write so a concurrent event cannot be mistaken for success', async () => {
+    getMockClient().execute.mockResolvedValue({ rowsAffected: 0 });
+
+    await expect(
+      updateUserSubscription(
+        'user-1',
+        { subscriptionStatus: 'free', subscriptionId: null },
+        { subscriptionId: 'sub_old', allowUnset: false }
+      )
+    ).resolves.toBe(false);
+
+    expect(lastQuery().sql).toContain('AND subscription_id = ?');
+    expect(lastQuery().sql).not.toContain('IS NULL');
+  });
+});
+
+describe('deleteTest', () => {
+  test('removes the test and its questions but keeps every attempt as history', async () => {
+    const { batch } = getMockClient();
+    const before = batch.mock.calls.length;
+
+    await deleteTest('test-1');
+
+    const statements = (batch.mock.calls[before][0] as Array<{ sql: string }>).map((s) => s.sql);
+    expect(statements).toHaveLength(3);
+    expect(statements[0]).toContain('DELETE FROM question_options');
+    expect(statements[1]).toContain('DELETE FROM questions');
+    expect(statements[2]).toContain('DELETE FROM tests');
+    expect(statements.some((sql) => sql.includes('test_results'))).toBe(false);
+  });
+});
+
+describe('resultsTableCascadesOnTestDelete', () => {
+  test('flags the original cascade and accepts the current schema', () => {
+    const original = `CREATE TABLE test_results (
+      id TEXT PRIMARY KEY,
+      FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+    )`;
+    const current = `CREATE TABLE test_results (
+      id TEXT PRIMARY KEY,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+    )`;
+
+    expect(resultsTableCascadesOnTestDelete(original)).toBe(true);
+    expect(resultsTableCascadesOnTestDelete(current)).toBe(false);
+    expect(resultsTableCascadesOnTestDelete(null)).toBe(false);
   });
 });

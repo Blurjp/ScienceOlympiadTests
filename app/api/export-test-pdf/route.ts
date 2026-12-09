@@ -53,10 +53,14 @@ function extractValidTest(payload: ExportRequest | null | undefined): Test | nul
     if (
       question.options !== undefined &&
       (!Array.isArray(question.options) ||
-        question.options.some((option) => typeof option !== 'string'))
+        question.options.length > 8 ||
+        question.options.some((option) => typeof option !== 'string' || option.length > 4000))
     ) {
       return null;
     }
+    // Inline tests are rendered with per-glyph measurement; bound the work a
+    // single request can ask for.
+    if (question.question.length > 4000 || question.correctAnswer.length > 4000) return null;
   }
 
   return test as Test;

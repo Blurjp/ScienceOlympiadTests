@@ -34,7 +34,8 @@ export function AdSense({
     }
   }, [adSlot]);
 
-  const adClient = 'ca-pub-5272449326201280';
+  // Must match the client the script was loaded with (adsense-script.tsx)
+  const adClient = process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_ID || 'ca-pub-5272449326201280';
 
   // Never render an ad unit without a valid slot (AdSense policy:
   // no ads on screens without publisher-content)

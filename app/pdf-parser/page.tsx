@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Question, Test, Difficulty } from '@/lib/types';
 import { PDFUploader } from '@/components/scioly/pdf-uploader';
 import { TestViewer } from '@/components/scioly/test-viewer';
@@ -14,9 +14,18 @@ import { generateId } from '@/lib/utils';
 import { ArrowLeft, Save, FileText, Edit3, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+
+/** Keep the previous value while a numeric field is being retyped ("" would parse to NaN). */
+const toWholeNumber = (input: string, fallback: number) => {
+  const value = Number(input);
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : fallback;
+};
 
 export default function PDFParserPage() {
   const router = useRouter();
+  const { status: sessionStatus } = useSession();
+  const savingRef = useRef(false);
   const [parsedQuestions, setParsedQuestions] = useState<Question[]>([]);
   const [rawText, setRawText] = useState('');
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -75,16 +84,32 @@ export default function PDFParserPage() {
   const handleDeleteQuestion = (index: number) => {
     if (confirm('Are you sure you want to delete this question?')) {
       setParsedQuestions(parsedQuestions.filter((_, i) => i !== index));
+      setEditingIndex(null);
     }
   };
 
   const handleSaveToLibrary = async () => {
+    if (savingRef.current) return;
     if (!testMetadata.title) {
       alert('Please enter a test title');
       return;
     }
+    // Saving requires an owner: anonymous saves are rejected by the API and
+    // could never be found again.
+    if (sessionStatus !== 'authenticated') {
+      alert('Sign in to save tests to your library.');
+      router.push('/api/auth/signin');
+      return;
+    }
 
-    const totalPoints = parsedQuestions.reduce((sum, q) => sum + q.points, 0);
+    // Fresh ids let the same parse be saved more than once; invalid point
+    // values from the editor fall back to 1 instead of reaching the database.
+    const questions: Question[] = parsedQuestions.map((q) => ({
+      ...q,
+      id: generateId(),
+      points: Number.isFinite(q.points) && q.points > 0 ? q.points : 1,
+    }));
+    const totalPoints = questions.reduce((sum, q) => sum + q.points, 0);
 
     const test: Test = {
       id: generateId(),
@@ -94,11 +119,12 @@ export default function PDFParserPage() {
       topic: testMetadata.topic,
       difficulty: testMetadata.difficulty,
       totalTime: testMetadata.totalTime,
-      questions: parsedQuestions,
+      questions,
       totalPoints,
     };
 
     // Save to database via API
+    savingRef.current = true;
     try {
       const response = await fetch('/api/save-test', {
         method: 'POST',
@@ -113,10 +139,12 @@ export default function PDFParserPage() {
         window.location.href = '/';
       } else {
         alert('Failed to save test: ' + (result.error || 'Unknown error'));
+        savingRef.current = false;
       }
     } catch (error) {
       console.error('Error saving test:', error);
       alert('Failed to save test. Please try again.');
+      savingRef.current = false;
     }
   };
 
@@ -250,7 +278,7 @@ export default function PDFParserPage() {
                     type="number"
                     value={testMetadata.year}
                     onChange={(e) =>
-                      setTestMetadata({ ...testMetadata, year: parseInt(e.target.value) })
+                      setTestMetadata({ ...testMetadata, year: toWholeNumber(e.target.value, testMetadata.year) })
                     }
                   />
                 </div>
@@ -276,7 +304,7 @@ export default function PDFParserPage() {
                     onChange={(e) =>
                       setTestMetadata({
                         ...testMetadata,
-                        totalTime: parseInt(e.target.value) * 60,
+                        totalTime: toWholeNumber(e.target.value, testMetadata.totalTime / 60) * 60,
                       })
                     }
                   />

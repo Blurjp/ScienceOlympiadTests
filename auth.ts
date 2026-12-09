@@ -1,12 +1,26 @@
 import NextAuth from "next-auth"
 import Google from "next-auth/providers/google"
 import Credentials from "next-auth/providers/credentials"
-import { createUser, getUserByEmail, getSubscriptionStatus } from "@/lib/database"
+import { createUser, getUserByEmail, getUserById, getSubscriptionStatus, updateUser } from "@/lib/database"
 
 // How often the JWT's subscription status is refreshed from the database.
 // Without this, plan changes made via Stripe webhooks (upgrade, cancel,
 // downgrade at period end) would not appear until the user signs in again.
 const SUBSCRIPTION_REFRESH_MS = 60_000
+
+/**
+ * Find the account for a sign-in. The provider id is the stable key and is
+ * tried first: a Google account's email can change, and a changed email that
+ * now belongs to a different row must never adopt that row's entitlements.
+ * Email is the fallback for rows created before ids were stored this way.
+ */
+async function findUser(email?: string | null, id?: string | null) {
+  if (id) {
+    const byId = await getUserById(id);
+    if (byId) return byId;
+  }
+  return email ? getUserByEmail(email) : null;
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -61,7 +75,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       try {
         // Check if user exists
-        let existingUser = await getUserByEmail(user.email)
+        let existingUser = await findUser(user.email, user.id)
 
         if (!existingUser) {
           // Create new user
@@ -73,6 +87,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             provider: account?.provider,
             providerAccountId: account?.providerAccountId,
           })
+        } else if (
+          existingUser.email?.toLowerCase() !== user.email.toLowerCase()
+        ) {
+          // The provider reports a new address. Persist it so checkout, the
+          // billing portal and email keep finding this account. A conflict
+          // (the address belongs to another row) is caught below and leaves
+          // the sign-in working.
+          await updateUser(existingUser.id, { email: user.email })
         }
 
         return true
@@ -95,7 +117,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         // Try to get additional info from DB
         try {
-          const dbUser = await getUserByEmail(user.email!)
+          const dbUser = await findUser(user.email!, user.id)
           if (dbUser) {
             token.id = dbUser.id
             // Apply read-time Season Pass expiry so an expired season never
@@ -105,12 +127,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             token.isPro = status === 'active'
             // Active with no Stripe subscription object = Season Pass
             token.subscriptionIsSeason = token.isPro && !dbUser.subscriptionId
+            // Only stamp a successful lookup: a failed one must retry on the
+            // next request instead of caching `free` for a paying user.
+            token.subscriptionCheckedAt = Date.now()
           }
         } catch (error) {
           console.error("Error fetching user from DB:", error)
           // Continue with OAuth data
         }
-        token.subscriptionCheckedAt = Date.now()
       }
 
       // Refresh subscription status from the DB when stale (throttled), on
@@ -122,7 +146,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         (trigger === 'update' || Date.now() - lastCheckedAt > SUBSCRIPTION_REFRESH_MS)
       ) {
         try {
-          const dbUser = await getUserByEmail(token.email as string)
+          const dbUser = await findUser(token.email as string, token.id as string | undefined)
           if (dbUser) {
             // Self-heal the token identity: if the sign-in DB lookup
             // failed, token.id is the OAuth provider id, which matches no

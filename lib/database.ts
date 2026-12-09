@@ -33,6 +33,9 @@ async function initializeDatabase() {
   if (initPromise) return initPromise;
   initPromise = doInitializeDatabase().then(() => {
     initialized = true;
+  }).catch((error) => {
+    initPromise = null;
+    throw error;
   });
   return initPromise;
 }
@@ -158,6 +161,10 @@ async function doInitializeDatabase() {
   `);
 
   // Create test_results table
+  // Results are history and outlive the test they belong to: when a test is
+  // deleted, every user's attempts stay. test_id therefore deliberately has
+  // NO foreign key — a cascade here would wipe that history. (Databases
+  // created before this are rebuilt by preserveResultsOnTestDelete below.)
   await database.execute(`
     CREATE TABLE IF NOT EXISTS test_results (
       id TEXT PRIMARY KEY,
@@ -170,7 +177,6 @@ async function doInitializeDatabase() {
       total_questions INTEGER NOT NULL,
       time_spent INTEGER NOT NULL,
       completed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
     )
   `);
@@ -189,7 +195,62 @@ async function doInitializeDatabase() {
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_test_results_user_id ON test_results(user_id)`);
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_test_results_test_id ON test_results(test_id)`);
 
+  await preserveResultsOnTestDelete(database);
+
   initialized = true;
+}
+
+/**
+ * True when a `test_results` table definition still cascades deletes from
+ * `tests` (the original schema). Kept pure so the detection is testable.
+ */
+export function resultsTableCascadesOnTestDelete(createSql: string | null | undefined): boolean {
+  if (!createSql) return false;
+  return /FOREIGN KEY\s*\(\s*test_id\s*\)\s*REFERENCES\s+tests\s*\(\s*id\s*\)\s*ON\s+DELETE\s+CASCADE/i
+    .test(createSql);
+}
+
+/**
+ * One-off migration for databases created before results were kept on test
+ * deletion: rebuild `test_results` without the cascade. sqlite_master is read
+ * instead of PRAGMA foreign_key_list so this also works on remote Turso,
+ * where PRAGMA support varies. The rebuild is a single atomic batch; if the
+ * platform refuses it, the app still starts and the old behaviour remains.
+ */
+async function preserveResultsOnTestDelete(database: Client) {
+  try {
+    const { rows } = await database.execute(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'test_results'"
+    );
+    if (!resultsTableCascadesOnTestDelete(rows[0]?.sql as string | undefined)) return;
+
+    await database.batch([
+      {
+        sql: `CREATE TABLE test_results_kept (
+          id TEXT PRIMARY KEY,
+          test_id TEXT NOT NULL,
+          user_id TEXT,
+          score INTEGER NOT NULL,
+          total_points INTEGER NOT NULL,
+          percentage REAL NOT NULL,
+          correct_answers INTEGER NOT NULL,
+          total_questions INTEGER NOT NULL,
+          time_spent INTEGER NOT NULL,
+          completed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+        )`,
+        args: [],
+      },
+      { sql: 'INSERT INTO test_results_kept SELECT * FROM test_results', args: [] },
+      { sql: 'DROP TABLE test_results', args: [] },
+      { sql: 'ALTER TABLE test_results_kept RENAME TO test_results', args: [] },
+      { sql: 'CREATE INDEX IF NOT EXISTS idx_test_results_user_id ON test_results(user_id)', args: [] },
+      { sql: 'CREATE INDEX IF NOT EXISTS idx_test_results_test_id ON test_results(test_id)', args: [] },
+    ], 'write');
+    console.log('Migrated test_results: attempt history is now kept when a test is deleted');
+  } catch (error) {
+    console.error('Could not drop the test_results cascade; deleting a test may still remove its results:', error);
+  }
 }
 
 // Get database with initialization
@@ -210,46 +271,63 @@ async function getDatabase(): Promise<Client> {
  * keep the default so third-party material is never re-hosted publicly
  * without an explicit opt-in.
  */
+export class TestWriteForbiddenError extends Error {}
+
 export async function saveTest(
   test: Test,
   sourceUrl?: string,
   pdfPath?: string,
   userId?: string,
-  isPublic = false
+  isPublic = false,
+  edit?: { isAdmin: boolean }
 ) {
   const database = await getDatabase();
 
   // Build all statements and execute them in a single atomic batch so a
   // mid-save failure can't leave a test with partial questions.
+  // Column values shared by the INSERT and the edit-path UPDATE. Both lists
+  // stay explicit: slicing the INSERT args positionally would silently shift
+  // values the moment a column is added.
+  const testRow = {
+    id: test.id,
+    userId: userId || null,
+    year: test.year,
+    title: test.title,
+    description: test.description,
+    // Existing databases enforce a narrow CHECK constraint on difficulty
+    // (Easy/Medium/Hard only), so competition-level values like 'Regional'
+    // must always be mapped before persisting. Without this the INSERT
+    // fails with SQLITE_CONSTRAINT and the test silently disappears from
+    // the user's library ("My Tests Only" shows nothing).
+    difficulty: test.difficulty ? mapDifficultyForDatabase(test.difficulty) : null,
+    totalTime: test.totalTime,
+    totalPoints: test.totalPoints,
+    topic: test.topic,
+    region: test.region || null,
+    sourceUrl: sourceUrl || null,
+    pdfPath: pdfPath || null,
+    isPublic: isPublic ? 1 : 0,
+  };
   const statements: { sql: string; args: any[] }[] = [
     {
-      sql: `INSERT OR REPLACE INTO tests
+      sql: `INSERT INTO tests
         (id, user_id, year, title, description, difficulty, total_time, total_points, topic, region, source_url, pdf_path, is_public)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        test.id,
-        userId || null,
-        test.year,
-        test.title,
-        test.description,
-        // Existing databases enforce a narrow CHECK constraint on difficulty
-        // (Easy/Medium/Hard only), so competition-level values like 'Regional'
-        // must always be mapped before persisting. Without this the INSERT
-        // fails with SQLITE_CONSTRAINT and the test silently disappears from
-        // the user's library ("My Tests Only" shows nothing).
-        test.difficulty ? mapDifficultyForDatabase(test.difficulty) : null,
-        test.totalTime,
-        test.totalPoints,
-        test.topic,
-        test.region || null,
-        sourceUrl || null,
-        pdfPath || null,
-        isPublic ? 1 : 0
+        testRow.id,
+        testRow.userId,
+        testRow.year,
+        testRow.title,
+        testRow.description,
+        testRow.difficulty,
+        testRow.totalTime,
+        testRow.totalPoints,
+        testRow.topic,
+        testRow.region,
+        testRow.sourceUrl,
+        testRow.pdfPath,
+        testRow.isPublic
       ]
-    },
-    {
-      sql: 'DELETE FROM questions WHERE test_id = ?',
-      args: [test.id]
     },
   ];
 
@@ -281,7 +359,53 @@ export async function saveTest(
     }
   }
 
-  await database.batch(statements, 'write');
+  if (!edit) {
+    await database.batch(statements, 'write');
+    return;
+  }
+
+  const transaction = await database.transaction('write');
+  try {
+    const { rows } = await transaction.execute({
+      sql: 'SELECT user_id FROM tests WHERE id = ?',
+      args: [test.id],
+    });
+    const existing = rows[0];
+    if (existing && !edit.isAdmin && existing.user_id !== userId) {
+      throw new TestWriteForbiddenError('You do not have permission to modify this test');
+    }
+    if (!existing) {
+      await transaction.batch(statements);
+    } else {
+      await transaction.batch([
+        {
+          sql: `UPDATE tests SET year = ?, title = ?, description = ?, difficulty = ?,
+                total_time = ?, total_points = ?, topic = ?, region = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?`,
+          args: [
+            testRow.year,
+            testRow.title,
+            testRow.description,
+            testRow.difficulty,
+            testRow.totalTime,
+            testRow.totalPoints,
+            testRow.topic,
+            testRow.region,
+            testRow.id,
+          ],
+        },
+        {
+          sql: 'DELETE FROM question_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = ?)',
+          args: [test.id],
+        },
+        { sql: 'DELETE FROM questions WHERE test_id = ?', args: [test.id] },
+        ...statements.slice(1),
+      ]);
+    }
+    await transaction.commit();
+  } finally {
+    transaction.close();
+  }
 }
 
 // Lightweight ownership lookup used for auth checks
@@ -296,7 +420,10 @@ export async function getTestOwner(testId: string): Promise<{ userId: string | n
 }
 
 // Batched lightweight summaries (title/topic) for many tests in one query
-export async function getTestSummaries(testIds: string[]): Promise<Map<string, { title: string; topic: string }>> {
+export async function getTestSummaries(
+  testIds: string[],
+  viewerId?: string
+): Promise<Map<string, { title: string; topic: string }>> {
   const map = new Map<string, { title: string; topic: string }>();
   if (testIds.length === 0) return map;
 
@@ -304,8 +431,9 @@ export async function getTestSummaries(testIds: string[]): Promise<Map<string, {
   for (const idChunk of chunk(testIds, 500)) {
     const placeholders = idChunk.map(() => '?').join(',');
     const result = await database.execute({
-      sql: `SELECT id, title, topic FROM tests WHERE id IN (${placeholders})`,
-      args: idChunk,
+      // Only public tests (or the viewer's own) resolve to a title.
+      sql: `SELECT id, title, topic FROM tests WHERE id IN (${placeholders}) AND (is_public = 1 OR user_id = ?)`,
+      args: [...idChunk, viewerId ?? ''],
     });
     for (const row of result.rows as any[]) {
       map.set(row.id, { title: row.title, topic: row.topic });
@@ -743,7 +871,7 @@ export async function searchQuestions(filters: {
   let query = `
     SELECT DISTINCT q.*, t.year as test_year, t.region as test_region FROM questions q
     JOIN tests t ON q.test_id = t.id
-    WHERE 1=1
+    WHERE t.is_public = 1
   `;
   const args: any[] = [];
 
@@ -828,10 +956,13 @@ export async function getAvailableRegions(): Promise<string[]> {
 
 export async function deleteTest(testId: string) {
   const database = await getDatabase();
-  await database.execute({
-    sql: 'DELETE FROM tests WHERE id = ?',
-    args: [testId]
-  });
+  // Attempt history is kept: other users' (and the owner's) results for this
+  // test stay in test_results and show up as "Unknown Test" in history.
+  await database.batch([
+    { sql: 'DELETE FROM question_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = ?)', args: [testId] },
+    { sql: 'DELETE FROM questions WHERE test_id = ?', args: [testId] },
+    { sql: 'DELETE FROM tests WHERE id = ?', args: [testId] },
+  ], 'write');
 }
 
 // Subscription status types
@@ -855,9 +986,12 @@ export interface User {
 export async function createUser(user: User) {
   const database = await getDatabase();
   await database.execute({
-    sql: `INSERT OR REPLACE INTO users
+    sql: `INSERT INTO users
       (id, email, name, image, provider, provider_account_id)
-      VALUES (?, ?, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name,
+        image = excluded.image, provider = excluded.provider,
+        provider_account_id = excluded.provider_account_id, updated_at = CURRENT_TIMESTAMP`,
     args: [
       user.id,
       user.email,
@@ -921,6 +1055,12 @@ export async function updateUser(userId: string, updates: Partial<User>) {
     fields.push('image = ?');
     values.push(updates.image);
   }
+  // A provider can report a new address; users.email is UNIQUE, so a clash
+  // with another row surfaces as a constraint error the caller decides on.
+  if (updates.email !== undefined) {
+    fields.push('email = ?');
+    values.push(updates.email);
+  }
 
   if (fields.length === 0) return;
 
@@ -940,7 +1080,28 @@ export interface SubscriptionData {
   subscriptionCancelAtPeriodEnd?: boolean | null;
 }
 
-export async function updateUserSubscription(userId: string, data: SubscriptionData) {
+export interface SubscriptionUpdateGuard {
+  /** The subscription this event is about. */
+  subscriptionId: string;
+  /**
+   * Also write when the user has no stored subscription (adopting a plan).
+   * When false the stored id must already match — used when clearing a plan
+   * so a Season Pass that arrived in the meantime is never wiped.
+   */
+  allowUnset?: boolean;
+}
+
+/**
+ * Update subscription columns. With a guard the write only happens while the
+ * stored subscription still is the one the event was checked against, so two
+ * concurrent events for different plans cannot both "adopt" the user.
+ * Returns whether a row was changed.
+ */
+export async function updateUserSubscription(
+  userId: string,
+  data: SubscriptionData,
+  guard?: SubscriptionUpdateGuard
+): Promise<boolean> {
   const database = await getDatabase();
   const fields: string[] = [];
   const values: any[] = [];
@@ -967,13 +1128,21 @@ export async function updateUserSubscription(userId: string, data: SubscriptionD
     values.push(data.subscriptionCancelAtPeriodEnd === null ? null : data.subscriptionCancelAtPeriodEnd ? 1 : 0);
   }
 
-  if (fields.length === 0) return;
+  if (fields.length === 0) return false;
 
   fields.push('updated_at = CURRENT_TIMESTAMP');
   values.push(userId);
 
-  const query = `UPDATE users SET ${fields.join(', ')} WHERE id = ?`;
-  await database.execute({ sql: query, args: values });
+  let query = `UPDATE users SET ${fields.join(', ')} WHERE id = ?`;
+  if (guard) {
+    query += guard.allowUnset === false
+      ? ' AND subscription_id = ?'
+      : ' AND (subscription_id IS NULL OR subscription_id = ?)';
+    values.push(guard.subscriptionId);
+  }
+
+  const result = await database.execute({ sql: query, args: values });
+  return (result.rowsAffected ?? 0) > 0;
 }
 
 export async function getUserByStripeCustomerId(customerId: string): Promise<User | null> {
@@ -1481,7 +1650,7 @@ export async function getAdminStats(): Promise<{
     'SELECT SUM(total_tokens) as tokens, SUM(cost_usd) as cost FROM api_usage'
   );
   const testsGenerated = await database.execute(
-    "SELECT COUNT(*) as count FROM api_usage WHERE endpoint = 'generate-ai-test' AND success = 1"
+    "SELECT COUNT(*) as count FROM api_usage WHERE endpoint IN ('generate-ai-test', 'generate-from-pdf') AND success = 1"
   );
   const apiCallsToday = await database.execute(
     "SELECT COUNT(*) as count FROM api_usage WHERE created_at >= datetime('now', '-1 day')"
@@ -1654,9 +1823,9 @@ export async function getAllUsersWithActivity(): Promise<AdminUserWithActivity[]
           AND au.endpoint IN ('generate-ai-test', 'generate-from-pdf')) AS ai_generations,
       (SELECT COUNT(*) FROM api_usage au WHERE au.user_id = u.id) AS api_calls,
       MAX(
-        (SELECT MAX(tr.completed_at) FROM test_results tr WHERE tr.user_id = u.id),
-        (SELECT MAX(au.created_at) FROM api_usage au WHERE au.user_id = u.id),
-        u.updated_at
+        COALESCE((SELECT MAX(tr.completed_at) FROM test_results tr WHERE tr.user_id = u.id), ''),
+        COALESCE((SELECT MAX(au.created_at) FROM api_usage au WHERE au.user_id = u.id), ''),
+        COALESCE(u.updated_at, '')
       ) AS last_active
     FROM users u
     ORDER BY u.created_at DESC
@@ -2473,23 +2642,24 @@ export async function getWinBackCandidates(opts: {
   const result = await database.execute(`
     SELECT u.id, u.email, u.name,
       MAX(
-        (SELECT MAX(tr.completed_at) FROM test_results tr WHERE tr.user_id = u.id),
-        (SELECT MAX(au.created_at) FROM api_usage au WHERE au.user_id = u.id),
-        u.updated_at
+        COALESCE((SELECT MAX(tr.completed_at) FROM test_results tr WHERE tr.user_id = u.id), ''),
+        COALESCE((SELECT MAX(au.created_at) FROM api_usage au WHERE au.user_id = u.id), ''),
+        COALESCE(u.updated_at, '')
       ) AS last_active
     FROM users u
     WHERE u.email IS NOT NULL
       AND u.email_unsubscribed_at IS NULL
       AND u.created_at <= datetime('now', '-${inactiveDays} days')
       AND MAX(
-        (SELECT MAX(tr.completed_at) FROM test_results tr WHERE tr.user_id = u.id),
-        (SELECT MAX(au.created_at) FROM api_usage au WHERE au.user_id = u.id),
-        u.updated_at
+        COALESCE((SELECT MAX(tr.completed_at) FROM test_results tr WHERE tr.user_id = u.id), ''),
+        COALESCE((SELECT MAX(au.created_at) FROM api_usage au WHERE au.user_id = u.id), ''),
+        COALESCE(u.updated_at, '')
       ) <= datetime('now', '-${inactiveDays} days')
       AND NOT EXISTS (
         SELECT 1 FROM win_back_emails w
         WHERE w.user_id = u.id
           AND w.created_at >= datetime('now', '-${cooldownDays} days')
+          AND w.status = 'sent'
       )
     ORDER BY last_active ASC
     LIMIT ${limit}

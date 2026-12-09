@@ -9,6 +9,7 @@ import { auth } from '@/auth';
 import { FREE_TIER_MONTHLY_LIMIT } from '@/lib/stripe';
 import { getSeedQuestionsForTopic } from '@/lib/seed-reference-questions';
 import { TOPIC_DESCRIPTIONS, DIFFICULTY_DESCRIPTIONS } from '@/lib/topic-descriptions';
+import { normalizeGeneratedQuestion } from '@/lib/question-parser';
 
 export const dynamic = 'force-dynamic';
 
@@ -154,8 +155,19 @@ export async function POST(request: NextRequest) {
   const {
     topic,
     questionCount: requestedCount = 10,
-    difficulty = 'Regional',
+    difficulty: rawDifficulty = 'Regional',
   } = body;
+
+  if (!Number.isInteger(requestedCount) || requestedCount < 1) {
+    return NextResponse.json(
+      { error: 'questionCount must be a positive whole number' },
+      { status: 400 }
+    );
+  }
+  // Only known competition levels reach the prompt and the database CHECK
+  const difficulty = (['Invitational', 'Regional', 'State', 'National'] as const).find(
+    (level) => level.toLowerCase() === String(rawDifficulty).toLowerCase()
+  ) ?? 'Regional';
 
   // Pro-only question counts: free-tier tests cap at 10 questions. The
   // client shows the 30/40 options to everyone, but the server decides who
@@ -183,9 +195,16 @@ export async function POST(request: NextRequest) {
   // Limit question count to avoid timeout (Netlify has 26s limit)
   const questionCount = Math.min(requestedCount, maxQuestions);
 
-  if (!topic) {
+  if (!topic || typeof topic !== 'string') {
     return NextResponse.json(
       { error: 'Topic is required' },
+      { status: 400 }
+    );
+  }
+
+  if (topic.length > 100) {
+    return NextResponse.json(
+      { error: 'Topic is too long (100 characters max)' },
       { status: 400 }
     );
   }
@@ -314,14 +333,20 @@ Output valid JSON only.`;
       // Log usage without crashing the stream (mirrors the old non-fatal pattern)
       const logUsage = async (success: boolean, questionCountLogged: number, errorMessage?: string) => {
         try {
+          // Tokens streamed before a failure are billed too
+          const billed = usage ?? {
+            prompt_tokens: usageTotals.prompt,
+            completion_tokens: usageTotals.completion,
+            total_tokens: usageTotals.prompt + usageTotals.completion,
+          };
           await logApiUsage({
             userId,
             endpoint: 'generate-ai-test',
             model: GENERATION_MODEL,
-            promptTokens: usage?.prompt_tokens || 0,
-            completionTokens: usage?.completion_tokens || 0,
-            totalTokens: usage?.total_tokens || 0,
-            costUsd: computeCostUsd(usage, { model: GENERATION_MODEL }),
+            promptTokens: billed.prompt_tokens || 0,
+            completionTokens: billed.completion_tokens || 0,
+            totalTokens: billed.total_tokens || 0,
+            costUsd: computeCostUsd(billed, { model: GENERATION_MODEL }),
             topic,
             difficulty,
             questionCount: questionCountLogged,
@@ -334,6 +359,8 @@ Output valid JSON only.`;
       };
 
       let usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
+      // Declared beside `usage` so a failed generation still logs what it spent
+      const usageTotals = { prompt: 0, completion: 0 };
       const generationStartedAt = Date.now();
 
       try {
@@ -365,7 +392,6 @@ Output valid JSON only.`;
           }
         };
 
-        const usageTotals = { prompt: 0, completion: 0 };
         let sawTruncation = false;
 
         /** One chunk: generate, stream per-chunk progress, parse. Retries once. */
@@ -435,6 +461,7 @@ Output valid JSON only.`;
         // Near-duplicate sweep: parallel writers occasionally converge on the
         // same obvious question even with distinct angles.
         const isDuplicate = (a: string, b: string): boolean => {
+          if (typeof a !== 'string' || typeof b !== 'string') return false;
           const tokens = (s: string) =>
             s
               .toLowerCase()
@@ -450,6 +477,7 @@ Output valid JSON only.`;
         };
         const unique: any[] = [];
         for (const q of merged) {
+          if (!q || typeof q.question !== 'string' || !q.question.trim()) continue;
           if (!unique.some((u) => isDuplicate(u.question, q.question))) {
             unique.push(q);
           }
@@ -504,16 +532,11 @@ Output valid JSON only.`;
           return;
         }
 
-        // Add IDs to questions
-        const questions: Question[] = unique.slice(0, questionCount).map((q: any) => ({
-          id: generateId(),
-          type: q.type || 'short-answer',
-          question: q.question,
-          options: q.options,
-          correctAnswer: q.correctAnswer,
-          points: q.points || 1,
-          category: q.category || topic,
-        }));
+        // Add IDs to questions. Model output is untrusted, so every item is
+        // shaped by the same rules the PDF parser uses.
+        const questions: Question[] = unique.slice(0, questionCount)
+          .map((q: unknown) => normalizeGeneratedQuestion(q, topic))
+          .filter((q): q is Question => q !== null);
 
         // Calculate totals
         const totalPoints = questions.reduce((sum, q) => sum + q.points, 0);

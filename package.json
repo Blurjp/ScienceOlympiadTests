@@ -27,6 +27,7 @@
     "react-dom": "^18.3.0",
     "stripe": "^20.1.0",
     "tailwind-merge": "^2.5.0",
+    "undici": "^6.29.2",
     "unpdf": "^1.4.0"
   },
   "devDependencies": {

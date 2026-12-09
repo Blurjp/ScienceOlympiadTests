@@ -20,12 +20,11 @@ function log(step: string, data?: any) {
 
 // Wrapper to add timeout to any promise
 function withTimeout<T>(promise: Promise<T>, ms: number, errorMsg: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(errorMsg)), ms)
-    )
-  ]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(errorMsg)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 export async function POST(request: NextRequest) {
@@ -40,6 +39,15 @@ export async function POST(request: NextRequest) {
     // Attribute usage to the signed-in user when available (best-effort)
     const session = await auth();
     const userId = session?.user?.id;
+
+    // Parsing spends LLM budget, so it is for signed-in users only: the
+    // per-IP limiter lives in instance memory and cannot cap anonymous spend.
+    if (!userId && process.env.NODE_ENV !== 'development') {
+      return NextResponse.json(
+        { error: 'Sign in to parse a PDF', signInRequired: true },
+        { status: 401 }
+      );
+    }
 
     log('Step 1: Reading form data');
     const formData = await request.formData();
