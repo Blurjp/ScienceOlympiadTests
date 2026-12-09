@@ -9,6 +9,14 @@ import { auth } from '@/auth';
 import { FREE_TIER_MONTHLY_LIMIT } from '@/lib/stripe';
 import { validateOriginalContent, validateAndRepairQuestions, normalizeQuestionType, ValidQuestionType } from '@/lib/similarity-check';
 import { TOPIC_DESCRIPTIONS, DIFFICULTY_DESCRIPTIONS } from '@/lib/topic-descriptions';
+import {
+  divisionScopePrompt,
+  generationScopeKey,
+  parseGenerationOptions,
+  subtopicFocusPrompt,
+  type DivisionOption,
+} from '@/lib/generation-options';
+import { SEASON_2027_DIVISIONS } from '@/lib/divisions';
 import { getSeedQuestionsForTopic } from '@/lib/seed-reference-questions';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +26,8 @@ export const maxDuration = 120; // 2 minutes for PDF processing
 interface GenerateFromPDFRequest {
   sourceId: string;
   questionCount?: number;
+  division?: 'B' | 'C' | 'both';
+  subtopic?: string;
 }
 
 // Meta-information structure (NO copyrightable content)
@@ -33,8 +43,16 @@ interface ExamMetaInfo {
   hasRealData: boolean;
 }
 
-// System prompt for safe generation (loaded from prompts file concept)
-const SAFE_GENERATION_SYSTEM_PROMPT = `You are generating a completely original Science Olympiad practice test.
+// System prompt for safe generation. The division line is filled in per
+// request: an exam source does not record which division it was written for,
+// so the user's choice decides what the questions may rely on.
+function buildSafeGenerationSystemPrompt(division: DivisionOption): string {
+  const level = division === 'C'
+    ? 'Division C (high school level)'
+    : division === 'B'
+      ? 'Division B (middle school level)'
+      : 'Division B and Division C (middle school and high school level; stay within content both divisions share)';
+  return `You are generating a completely original Science Olympiad practice test.
 
 CRITICAL COPYRIGHT SAFETY INSTRUCTIONS:
 
@@ -56,8 +74,9 @@ You MUST:
 
 Every question must be:
 - Completely original and not derived from any source
-- Scientifically accurate for Division C (high school level)
+- Scientifically accurate for ${level}
 - Appropriate for the indicated difficulty level`;
+}
 
 // Extract meta-information for generation
 // Uses real data from reference questions when available
@@ -217,9 +236,18 @@ export async function POST(request: NextRequest) {
     }
     const questionCount = count;
 
+    // Division and subtopic narrow the generation. They are part of the cache
+    // key, so a Division B request never gets a cached Division C test, while
+    // the default scope keeps using everything cached before they existed.
+    const options = parseGenerationOptions(body);
+    const sourceDivision = SEASON_2027_DIVISIONS[examSource.topic];
+    if (sourceDivision === 'B' || sourceDivision === 'C') options.division = sourceDivision;
+    const cacheSourceId = `${sourceId}${generationScopeKey(options)}`;
+    const scopeTitle = options.subtopic ? `: ${options.subtopic}` : '';
+
     // Cached tests are available even after the monthly generation limit —
     // and whatever their size: the limits below only price new generations.
-    const cached = await getCachedGeneration(sourceId, questionCount);
+    const cached = await getCachedGeneration(cacheSourceId, questionCount);
     if (cached) {
       try {
         const cachedQuestions = JSON.parse(cached.generatedQuestions);
@@ -237,7 +265,7 @@ export async function POST(request: NextRequest) {
         const test: Test = {
           id: generateId(),
           year: new Date().getFullYear(),
-          title: `Original Practice: ${examSource.topic} (${examSource.level}-style)`,
+          title: `Original Practice: ${examSource.topic}${scopeTitle} (${examSource.level}-style)`,
           description: `AI-generated original practice test inspired by ${examSource.level}-level exam structure. All questions are completely original and not copied from any source.`,
           difficulty: mapDifficultyForDatabase(examSource.level) as any,
           totalTime,
@@ -332,10 +360,13 @@ export async function POST(request: NextRequest) {
       has_diagrams: metaInfo.hasDiagrams,
     }, null, 2);
 
-    // Build subtopic guidance if we have real data (use subtopicCount for accurate display)
-    const subtopicGuidance = metaInfo.subtopics.length > 0
-      ? `\nSUBTOPICS TO COVER (based on ${metaInfo.subtopicCount} ${metaInfo.difficultyLevel}-level historical questions):\n${metaInfo.subtopics.map(s => `- ${s}`).join('\n')}\nDistribute questions across these subtopics for comprehensive coverage.\n`
-      : '';
+    // A requested focus replaces the spread across historical subtopics
+    const subtopicGuidance = options.subtopic
+      ? `\n${subtopicFocusPrompt(options.subtopic)}`
+      : metaInfo.subtopics.length > 0
+        ? `\nSUBTOPICS TO COVER (based on ${metaInfo.subtopicCount} ${metaInfo.difficultyLevel}-level historical questions):\n${metaInfo.subtopics.map(s => `- ${s}`).join('\n')}\nDistribute questions across these subtopics for comprehensive coverage.\n`
+        : '';
+    const divisionScope = divisionScopePrompt(options.division);
 
     const userPrompt = `Generate ${questionCount} completely ORIGINAL questions for a ${examSource.topic} Science Olympiad test.
 
@@ -344,6 +375,7 @@ FOCUS AREAS: ${topicDescription}
 ${subtopicGuidance}
 DIFFICULTY LEVEL: ${metaInfo.difficultyLevel}
 LEVEL DESCRIPTION: ${difficultyDescription}
+${divisionScope}
 
 META-INFORMATION (use as structural guide):
 ${metaInfoJson}
@@ -375,7 +407,7 @@ CRITICAL: For multiple-choice, correctAnswer MUST be the EXACT text of one of th
 Generate exactly ${questionCount} original questions.`;
 
     // Enhanced system prompt with validation requirements
-    const enhancedSystemPrompt = `${SAFE_GENERATION_SYSTEM_PROMPT}
+    const enhancedSystemPrompt = `${buildSafeGenerationSystemPrompt(options.division)}
 
 CRITICAL REQUIREMENTS:
 1. Every question MUST be factually correct - verify your knowledge before generating
@@ -555,7 +587,7 @@ MATHEMATICAL ACCURACY:
     const test: Test = {
       id: generateId(),
       year: new Date().getFullYear(),
-      title: `Original Practice: ${examSource.topic} (${metaInfo.difficultyLevel}-style)`,
+      title: `Original Practice: ${examSource.topic}${scopeTitle} (${metaInfo.difficultyLevel}-style)`,
       description: `AI-generated original practice test inspired by ${metaInfo.difficultyLevel}-level exam structure. All questions are completely original and not copied from any source.`,
       difficulty: mapDifficultyForDatabase(metaInfo.difficultyLevel) as any,
       totalTime,
@@ -573,7 +605,7 @@ MATHEMATICAL ACCURACY:
       // saveTest defaults to isPublic = false.
       saveTest(test, undefined, undefined, userId),
       saveCachedGeneration(
-        sourceId,
+        cacheSourceId,
         undefined, // No specific URL for dynamic sources
         questionCount,
         questions,

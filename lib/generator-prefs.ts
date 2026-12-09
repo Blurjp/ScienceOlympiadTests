@@ -13,12 +13,16 @@ export interface StoredAiGeneratorPrefs {
   topic?: string;
   questionCount?: number;
   difficulty?: 'Invitational' | 'Regional' | 'State' | 'National';
+  division?: 'B' | 'C' | 'both';
+  subtopic?: string;
 }
 
 export interface StoredPdfGeneratorPrefs {
   remember: boolean;
   sourceId?: string;
   questionCount?: number;
+  division?: 'B' | 'C' | 'both';
+  subtopic?: string;
 }
 
 export const AI_GENERATOR_PREFS_KEY = 'sot:generator-prefs:ai';

@@ -27,7 +27,9 @@ export async function GET(request: NextRequest) {
       return {
         id: result.id,
         testId: result.testId,
-        testTitle: summary?.title || 'Unknown Test',
+        // The live title wins when the viewer may see the test; the name
+        // saved with the attempt still names a shared or since-deleted test.
+        testTitle: summary?.title || result.testTitle || 'Unknown Test',
         testTopic: summary?.topic || 'Unknown',
         score: result.score,
         totalPoints: result.totalPoints,
@@ -36,6 +38,9 @@ export async function GET(request: NextRequest) {
         totalQuestions: result.totalQuestions,
         timeSpent: result.timeSpent,
         completedAt: toIsoDate(result.completedAt) || new Date().toISOString(),
+        // Attempts saved before per-question answers were recorded cannot be
+        // turned into a mistake review.
+        hasAnswers: Boolean(result.answers?.length),
       };
     });
 

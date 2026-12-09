@@ -7,8 +7,10 @@ import { Test, TestSummary, UserAnswer, ViewType } from '@/lib/types';
 import { TestViewer } from '@/components/scioly/test-viewer';
 import { ResultsScreen } from '@/components/scioly/results-screen';
 import { ExportPdfButton } from '@/components/scioly/export-pdf-button';
+import { ShareTestButton } from '@/components/scioly/share-test-button';
 import { ProFeatureModal } from '@/components/subscription/pro-feature-modal';
 import { getActivePromotion, type ActivePromotion } from '@/lib/promotion';
+import { SEASON_2027_DIVISIONS } from '@/lib/divisions';
 import {
   loadGeneratorPrefs,
   saveGeneratorPrefs,
@@ -137,6 +139,10 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
     topic: '',
     questionCount: 10,
     difficulty: 'Regional' as 'Invitational' | 'Regional' | 'State' | 'National',
+    // Which rules the questions may rely on; 'both' targets shared content.
+    division: 'both' as 'B' | 'C' | 'both',
+    // Optional focus inside the topic (free text, one short line).
+    subtopic: '',
   });
   // "Remember my selections" for both generators (restored from localStorage)
   const [rememberAiPrefs, setRememberAiPrefs] = useState(true);
@@ -159,6 +165,10 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   const [selectedPdfSource, setSelectedPdfSource] = useState<string>('');
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
   const [pdfQuestionCount, setPdfQuestionCount] = useState(20);
+  // Same narrowing options as the topic generator; they take part in the
+  // server's cache key, so a Division B request gets its own cached tests.
+  const [pdfDivision, setPdfDivision] = useState<'B' | 'C' | 'both'>('both');
+  const [pdfSubtopic, setPdfSubtopic] = useState('');
   const [limitModal, setLimitModal] = useState<{ title: string; body: string } | null>(null);
   // Set when a generation succeeded but the DB save failed — the test is
   // usable but will vanish from "My Tests" once the user leaves the page.
@@ -176,6 +186,8 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   useEffect(() => {
     const DIFFICULTIES = ['Invitational', 'Regional', 'State', 'National'] as const;
     type Difficulty = (typeof DIFFICULTIES)[number];
+    const DIVISIONS = ['B', 'C', 'both'] as const;
+    type Division = (typeof DIVISIONS)[number];
     const COUNTS = [5, 10, 30, 40];
 
     const ai = loadGeneratorPrefs<StoredAiGeneratorPrefs>(
@@ -193,6 +205,10 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
           difficulty: DIFFICULTIES.includes(ai.difficulty as Difficulty)
             ? (ai.difficulty as Difficulty)
             : prev.difficulty,
+          division: DIVISIONS.includes(ai.division as Division)
+            ? (ai.division as Division)
+            : prev.division,
+          subtopic: typeof ai.subtopic === 'string' ? ai.subtopic.slice(0, 80) : prev.subtopic,
         }));
       }
     }
@@ -208,6 +224,10 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
         if (Number.isFinite(count) && count >= 5 && count <= 50) {
           setPdfQuestionCount(Math.round(count));
         }
+        if (pdf.division === 'B' || pdf.division === 'C' || pdf.division === 'both') {
+          setPdfDivision(pdf.division);
+        }
+        if (typeof pdf.subtopic === 'string') setPdfSubtopic(pdf.subtopic.slice(0, 80));
         if (typeof pdf.sourceId === 'string' && pdf.sourceId) {
           // Applied once the source list finishes loading (see effect below).
           pendingPdfSourceRef.current = pdf.sourceId;
@@ -246,12 +266,14 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
       saveGeneratorPrefs(window.localStorage, PDF_GENERATOR_PREFS_KEY, {
         sourceId: selectedPdfSource || undefined,
         questionCount: pdfQuestionCount,
+        division: pdfDivision,
+        subtopic: pdfSubtopic,
         remember: true,
       });
     } else {
       clearGeneratorPrefs(window.localStorage, PDF_GENERATOR_PREFS_KEY);
     }
-  }, [selectedPdfSource, pdfQuestionCount, rememberPdfPrefs]);
+  }, [selectedPdfSource, pdfQuestionCount, pdfDivision, pdfSubtopic, rememberPdfPrefs]);
 
   // Debounce the search box so we don't fire a request per keystroke
   useEffect(() => {
@@ -438,7 +460,7 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   // generated test).
   const [startingTestId, setStartingTestId] = useState<string | null>(null);
 
-  const handleStartTest = async (test: TestSummary | Test) => {
+  const handleStartTest = async (test: TestSummary | Test, shareToken?: string) => {
     if (startingTestId) return;
 
     const hasQuestions =
@@ -448,7 +470,9 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
     if (!hasQuestions) {
       setStartingTestId(test.id);
       try {
-        const response = await fetch(`/api/tests/${test.id}`);
+        // A share link opens one private test to someone who is not its owner
+        const shareQuery = shareToken ? `?share=${encodeURIComponent(shareToken)}` : '';
+        const response = await fetch(`/api/tests/${test.id}${shareQuery}`);
         const data = await response.json();
         if (!response.ok || !data.test) {
           throw new Error(data.error || 'Failed to load test');
@@ -457,7 +481,7 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
       } catch (error) {
         console.error('Error loading test:', error);
         setStartingTestId(null);
-        alert('Failed to load this test. Please try again.');
+        alert('Failed to load this test. It may be private, or the share link may have been revoked.');
         return;
       }
       setStartingTestId(null);
@@ -470,14 +494,53 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   };
 
   // Deep link from public per-test pages: /?test=<id> jumps straight into
-  // the timed test (public tests only — the API 404s private ones for
-  // anonymous viewers).
+  // the timed test. A private test needs the `share` token its owner sent.
   useEffect(() => {
     const testId = searchParams.get('test');
     if (!testId || deepLinkHandledRef.current) return;
     deepLinkHandledRef.current = true;
+    const shareToken = searchParams.get('share');
     router.replace('/', { scroll: false });
-    void handleStartTest({ id: testId } as TestSummary);
+    void handleStartTest({ id: testId } as TestSummary, shareToken ?? undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, router]);
+
+  // Deep link into a mistake review: /?mistakes=1[&topic=][&result=] builds a
+  // test from the questions this user got wrong and starts it right away.
+  const mistakesLinkHandledRef = useRef(false);
+  useEffect(() => {
+    if (!searchParams.get('mistakes') || mistakesLinkHandledRef.current) return;
+    mistakesLinkHandledRef.current = true;
+    const params = new URLSearchParams();
+    for (const key of ['topic', 'result']) {
+      const value = searchParams.get(key);
+      if (value) params.set(key === 'result' ? 'resultId' : key, value);
+    }
+    router.replace('/', { scroll: false });
+
+    (async () => {
+      try {
+        const response = await fetch(`/api/mistakes?${params.toString()}`);
+        if (response.status === 401) {
+          router.push('/api/auth/signin');
+          return;
+        }
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Failed to build the review');
+        if (!data.test) {
+          alert(
+            data.reviewedAttempts > 0
+              ? 'Nothing to review: you answered every question in your recorded attempts correctly.'
+              : 'No recorded attempts yet. Finish a test and the questions you miss will be waiting here.'
+          );
+          return;
+        }
+        await handleStartTest(data.test as Test);
+      } catch (error) {
+        console.error('Error building the mistake review:', error);
+        alert('Could not build the mistake review. Please try again.');
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, router]);
 
@@ -543,6 +606,8 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
           topic: genConfig.topic,
           questionCount: genConfig.questionCount,
           difficulty: genConfig.difficulty,
+          division: genConfig.division,
+          subtopic: genConfig.subtopic.trim(),
         }),
       });
 
@@ -654,6 +719,8 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
         body: JSON.stringify({
           sourceId: selectedPdfSource,
           questionCount: pdfQuestionCount,
+          division: pdfDivision,
+          subtopic: pdfSubtopic.trim(),
         }),
       });
 
@@ -803,14 +870,24 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {/* Topic */}
               <div>
                 <Label htmlFor="gen-topic" className="text-sm">Topic <span className="text-red-500">*</span></Label>
                 <select
                   id="gen-topic"
                   value={genConfig.topic}
-                  onChange={(e) => setGenConfig({ ...genConfig, topic: e.target.value })}
+                  onChange={(e) => {
+                    const topic = e.target.value;
+                    // An event that runs in one division only is pre-selected
+                    // for that division; the user can still change it.
+                    const eventDivision = SEASON_2027_DIVISIONS[topic];
+                    setGenConfig({
+                      ...genConfig,
+                      topic,
+                      division: eventDivision === 'B' || eventDivision === 'C' ? eventDivision : genConfig.division,
+                    });
+                  }}
                   className={`mt-1 flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm ${!genConfig.topic ? 'border-gray-300' : 'border-purple-400'}`}
                 >
                   <option value="">Select Topic...</option>
@@ -833,6 +910,21 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                   <option value="Regional">Regional</option>
                   <option value="State">State</option>
                   <option value="National">National</option>
+                </select>
+              </div>
+
+              {/* Division: the same event can cover different material in B and C */}
+              <div>
+                <Label htmlFor="gen-division" className="text-sm">Division</Label>
+                <select
+                  id="gen-division"
+                  value={genConfig.division}
+                  onChange={(e) => setGenConfig({ ...genConfig, division: e.target.value as 'B' | 'C' | 'both' })}
+                  className="mt-1 flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="both">B &amp; C (shared content)</option>
+                  <option value="B">Division B</option>
+                  <option value="C">Division C</option>
                 </select>
               </div>
 
@@ -863,6 +955,22 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                 </select>
               </div>
 
+              {/* Optional focus inside the topic */}
+              <div>
+                <Label htmlFor="gen-subtopic" className="text-sm">
+                  Subtopic <span className="text-xs text-gray-500">(optional)</span>
+                </Label>
+                <Input
+                  id="gen-subtopic"
+                  type="text"
+                  maxLength={80}
+                  value={genConfig.subtopic}
+                  onChange={(e) => setGenConfig({ ...genConfig, subtopic: e.target.value })}
+                  placeholder="e.g. optics, plate tectonics"
+                  className="mt-1"
+                />
+              </div>
+
               {/* Generate Button */}
               <div className="flex items-end">
                 <Button
@@ -890,6 +998,8 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
             {genConfig.topic && (
               <p className="mt-3 text-sm text-purple-700">
                 Will generate {genConfig.questionCount} {genConfig.difficulty.toLowerCase()} questions for {genConfig.topic}
+                {genConfig.division !== 'both' ? ` (Division ${genConfig.division})` : ''}
+                {genConfig.subtopic.trim() ? ` — ${genConfig.subtopic.trim()}` : ''}
               </p>
             )}
 
@@ -935,7 +1045,15 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                   <select
                     id="pdf-source"
                     value={selectedPdfSource}
-                    onChange={(e) => setSelectedPdfSource(e.target.value)}
+                    onChange={(e) => {
+                      const sourceId = e.target.value;
+                      setSelectedPdfSource(sourceId);
+                      // An event that runs in one division only is pre-selected
+                      // for that division; the user can still change it.
+                      const topic = pdfSources.find((source) => source.id === sourceId)?.topic ?? '';
+                      const eventDivision = SEASON_2027_DIVISIONS[topic];
+                      if (eventDivision === 'B' || eventDivision === 'C') setPdfDivision(eventDivision);
+                    }}
                     className={`mt-1 flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm ${!selectedPdfSource ? 'border-gray-300' : 'border-blue-400'}`}
                   >
                     <option value="">Choose an exam structure...</option>
@@ -957,6 +1075,37 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                     max="40"
                     value={pdfQuestionCount}
                     onChange={(e) => setPdfQuestionCount(parseInt(e.target.value) || 20)}
+                    className="mt-1"
+                  />
+                </div>
+
+                {/* Division: the same event can cover different material in B and C */}
+                <div>
+                  <Label htmlFor="pdf-division" className="text-sm">Division</Label>
+                  <select
+                    id="pdf-division"
+                    value={pdfDivision}
+                    onChange={(e) => setPdfDivision(e.target.value as 'B' | 'C' | 'both')}
+                    className="mt-1 flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="both">B &amp; C (shared content)</option>
+                    <option value="B">Division B</option>
+                    <option value="C">Division C</option>
+                  </select>
+                </div>
+
+                {/* Optional focus inside the topic */}
+                <div>
+                  <Label htmlFor="pdf-subtopic" className="text-sm">
+                    Subtopic <span className="text-xs text-gray-500">(optional)</span>
+                  </Label>
+                  <Input
+                    id="pdf-subtopic"
+                    type="text"
+                    maxLength={80}
+                    value={pdfSubtopic}
+                    onChange={(e) => setPdfSubtopic(e.target.value)}
+                    placeholder="e.g. optics, plate tectonics"
                     className="mt-1"
                   />
                 </div>
@@ -1173,16 +1322,27 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
               />
             </div>
             {session?.user && (
-              <Button
-                variant={onlyMyTests ? 'default' : 'outline'}
-                size="sm"
-                className="gap-2 shrink-0"
-                onClick={() => setOnlyMyTests(!onlyMyTests)}
-                aria-pressed={onlyMyTests}
-              >
-                <UserCircle2 className="h-4 w-4" />
-                My Tests Only
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 shrink-0"
+                  onClick={() => router.push('/?mistakes=1')}
+                >
+                  <Target className="h-4 w-4" />
+                  Review Mistakes
+                </Button>
+                <Button
+                  variant={onlyMyTests ? 'default' : 'outline'}
+                  size="sm"
+                  className="gap-2 shrink-0"
+                  onClick={() => setOnlyMyTests(!onlyMyTests)}
+                  aria-pressed={onlyMyTests}
+                >
+                  <UserCircle2 className="h-4 w-4" />
+                  My Tests Only
+                </Button>
+              </>
             )}
           </div>
 
@@ -1387,12 +1547,15 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                         </Link>
                       )}
                       {test.userId && test.userId === session?.user?.id && (
-                        <ExportPdfButton
-                          testId={test.id}
-                          label="PDF"
-                          variant="outline"
-                          className="gap-2"
-                        />
+                        <>
+                          <ShareTestButton testId={test.id} disabled={startingTestId !== null} />
+                          <ExportPdfButton
+                            testId={test.id}
+                            label="PDF"
+                            variant="outline"
+                            className="gap-2"
+                          />
+                        </>
                       )}
                     </div>
                   </CardContent>

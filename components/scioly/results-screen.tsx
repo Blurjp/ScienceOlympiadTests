@@ -65,6 +65,10 @@ export function ResultsScreen({
             correctAnswers,
             totalQuestions: gradedQuestions,
             timeSpent,
+            // Recorded so the questions missed here can be practised later
+            answers: userAnswers,
+            // Names the attempt even if the test is later deleted or shared
+            testTitle: test.title,
           }),
         });
         if (!response.ok) setSaveFailed(true);
@@ -75,7 +79,7 @@ export function ResultsScreen({
     };
 
     saveResult();
-  }, [test.id, userId, score, totalPoints, percentage, correctAnswers, timeSpent, gradedQuestions]);
+  }, [test.id, test.title, userId, score, totalPoints, percentage, correctAnswers, timeSpent, gradedQuestions, userAnswers]);
 
   const passingGrade = 70;
   const passed = percentage >= passingGrade;

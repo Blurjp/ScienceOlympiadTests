@@ -14,6 +14,7 @@ jest.mock('@/lib/database', () => ({
   getTest: jest.fn(),
   getTestOwner: jest.fn(),
   deleteTest: jest.fn(),
+  matchesTestShare: jest.fn(),
 }));
 
 jest.mock('@/lib/admin-auth', () => {
@@ -27,13 +28,14 @@ jest.mock('@/lib/admin-auth', () => {
 });
 
 import { auth } from '@/auth';
-import { getTest, getTestOwner, deleteTest } from '@/lib/database';
+import { getTest, getTestOwner, deleteTest, matchesTestShare } from '@/lib/database';
 import { isAdminEmail } from '@/lib/admin-auth';
 
 const mockAuth = auth as unknown as jest.MockedFunction<() => Promise<any>>;
 const mockGetTest = getTest as jest.MockedFunction<typeof getTest>;
 const mockGetTestOwner = getTestOwner as jest.MockedFunction<typeof getTestOwner>;
 const mockDeleteTest = deleteTest as jest.MockedFunction<typeof deleteTest>;
+const mockMatchesShare = matchesTestShare as jest.MockedFunction<typeof matchesTestShare>;
 const mockIsAdminEmail = isAdminEmail as jest.MockedFunction<typeof isAdminEmail>;
 
 function mockSession(userId: string, email: string) {
@@ -172,6 +174,47 @@ describe('GET /api/tests/[id]', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    });
+
+    describe('share links', () => {
+      test('opens a private test to anyone holding the owner\'s token', async () => {
+        mockAuth.mockResolvedValue(null as any);
+        mockGetTest.mockResolvedValue(privateTest as any);
+        mockMatchesShare.mockResolvedValue(true);
+
+        const request = new NextRequest('http://localhost:3000/api/tests/test-1?share=tok_123');
+        const response = await GET(request, { params: { id: 'test-1' } });
+        const data = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(data.test.id).toBe('test-1');
+        expect(mockMatchesShare).toHaveBeenCalledWith('test-1', 'tok_123');
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      });
+
+      test('a wrong or revoked token is indistinguishable from a missing test', async () => {
+        mockAuth.mockResolvedValue(null as any);
+        mockGetTest.mockResolvedValue(privateTest as any);
+        mockMatchesShare.mockResolvedValue(false);
+
+        const request = new NextRequest('http://localhost:3000/api/tests/test-1?share=stale');
+        const response = await GET(request, { params: { id: 'test-1' } });
+        const data = await response.json();
+
+        expect(response.status).toBe(404);
+        expect(data.error).toBe('Test not found');
+      });
+
+      test('the token is only checked for a viewer who could not already see the test', async () => {
+        mockAuth.mockResolvedValue(null as any);
+        mockGetTest.mockResolvedValue({ ...sampleTest, isPublic: true } as any);
+
+        await GET(new NextRequest('http://localhost:3000/api/tests/test-1?share=whatever'), {
+          params: { id: 'test-1' },
+        });
+
+        expect(mockMatchesShare).not.toHaveBeenCalled();
+      });
     });
   });
 });

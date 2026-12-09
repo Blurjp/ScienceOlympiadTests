@@ -33,6 +33,8 @@ interface TestResultWithTest {
   totalQuestions: number;
   timeSpent: number;
   completedAt: string;
+  /** False for attempts saved before per-question answers were recorded. */
+  hasAnswers?: boolean;
 }
 
 export default function HistoryPage() {
@@ -124,6 +126,14 @@ export default function HistoryPage() {
   }, [results, searchQuery, selectedTopic]);
 
   const hasActiveFilters = searchQuery.trim() !== '' || selectedTopic !== 'all';
+
+  // "Practice your mistakes" needs per-question answers, which attempts
+  // recorded before the feature exist without.
+  const canReviewMistakes = results.some((result) => result.hasAnswers);
+  const mistakesHref =
+    selectedTopic !== 'all'
+      ? `/?mistakes=1&topic=${encodeURIComponent(selectedTopic)}`
+      : '/?mistakes=1';
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -260,6 +270,14 @@ export default function HistoryPage() {
                     </option>
                   ))}
                 </select>
+                {canReviewMistakes && (
+                  <Link href={mistakesHref}>
+                    <Button variant="outline" size="sm" className="gap-1">
+                      <Target className="h-4 w-4" />
+                      Practice my mistakes
+                    </Button>
+                  </Link>
+                )}
                 {hasActiveFilters && (
                   <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1">
                     <X className="h-4 w-4" />
@@ -357,6 +375,17 @@ export default function HistoryPage() {
                           size="sm"
                         />
                       </div>
+
+                      {result.hasAnswers && (
+                        <div className="border-l pl-4">
+                          <Link href={`/?mistakes=1&result=${encodeURIComponent(result.id)}`}>
+                            <Button variant="outline" size="sm" className="gap-1">
+                              <RefreshCw className="h-4 w-4" />
+                              Retry mistakes
+                            </Button>
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </CardContent>

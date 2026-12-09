@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTest, getTestOwner, deleteTest } from '@/lib/database';
+import { getTest, getTestOwner, deleteTest, matchesTestShare } from '@/lib/database';
 import { isAdminEmail } from '@/lib/admin-auth';
 import { auth } from '@/auth';
 
@@ -28,7 +28,14 @@ export async function GET(
     const isAdmin = Boolean(
       session?.user?.email && isAdminEmail(session.user.email)
     );
-    if (test.isPublic === false && test.userId !== viewerId && !isAdmin) {
+    const isHidden = test.isPublic === false && test.userId !== viewerId && !isAdmin;
+    // The one exception: a share link issued by the owner carries a token
+    // that opens this single test without listing it in the public library.
+    const shareToken = new URL(request.url).searchParams.get('share');
+    const sharedWithViewer = isHidden && shareToken
+      ? await matchesTestShare(params.id, shareToken)
+      : false;
+    if (isHidden && !sharedWithViewer) {
       return NextResponse.json(
         { error: 'Test not found' },
         { status: 404 }

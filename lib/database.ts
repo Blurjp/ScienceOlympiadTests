@@ -1,6 +1,6 @@
 import { createClient, Client, InStatement } from '@libsql/client';
 import crypto from 'crypto';
-import { Test, Question, TestSummary } from './types';
+import { Test, Question, TestSummary, UserAnswer } from './types';
 import { normalizeTopic } from './topic-utils';
 import { mapDifficultyForDatabase } from './difficulty';
 
@@ -106,6 +106,14 @@ async function doInitializeDatabase() {
     // Column already exists, ignore
   }
 
+  // A share token lets a private test be reached through a link without
+  // listing it in the public library. NULL = not shared.
+  try {
+    await database.execute(`ALTER TABLE tests ADD COLUMN share_token TEXT`);
+  } catch (e) {
+    // Column already exists, ignore
+  }
+
   // Add subscription columns to users table if they don't exist
   try {
     await database.execute(`ALTER TABLE users ADD COLUMN stripe_customer_id TEXT UNIQUE`);
@@ -177,6 +185,11 @@ async function doInitializeDatabase() {
       total_questions INTEGER NOT NULL,
       time_spent INTEGER NOT NULL,
       completed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      -- Written when a result is saved so history survives a deleted test and
+      -- can name a test the viewer may not own (a shared test).
+      test_title TEXT,
+      -- The user's per-question answers, for "practice your mistakes".
+      answers_json TEXT,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
     )
   `);
@@ -194,8 +207,19 @@ async function doInitializeDatabase() {
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_question_options_question_id ON question_options(question_id)`);
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_test_results_user_id ON test_results(user_id)`);
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_test_results_test_id ON test_results(test_id)`);
+  await database.execute(`CREATE INDEX IF NOT EXISTS idx_tests_share_token ON tests(share_token)`);
 
   await preserveResultsOnTestDelete(database);
+
+  // Columns added after the results table first shipped. A database that was
+  // just rebuilt above already has them; the ALTER is a no-op there.
+  for (const column of ['test_title TEXT', 'answers_json TEXT']) {
+    try {
+      await database.execute(`ALTER TABLE test_results ADD COLUMN ${column}`);
+    } catch (e) {
+      // Column already exists, ignore
+    }
+  }
 
   initialized = true;
 }
@@ -237,11 +261,20 @@ async function preserveResultsOnTestDelete(database: Client) {
           total_questions INTEGER NOT NULL,
           time_spent INTEGER NOT NULL,
           completed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          test_title TEXT,
+          answers_json TEXT,
           FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
         )`,
         args: [],
       },
-      { sql: 'INSERT INTO test_results_kept SELECT * FROM test_results', args: [] },
+      {
+        // Explicit columns: the source table may predate test_title/answers_json
+        sql: `INSERT INTO test_results_kept
+                (id, test_id, user_id, score, total_points, percentage, correct_answers, total_questions, time_spent, completed_at)
+              SELECT id, test_id, user_id, score, total_points, percentage, correct_answers, total_questions, time_spent, completed_at
+              FROM test_results`,
+        args: [],
+      },
       { sql: 'DROP TABLE test_results', args: [] },
       { sql: 'ALTER TABLE test_results_kept RENAME TO test_results', args: [] },
       { sql: 'CREATE INDEX IF NOT EXISTS idx_test_results_user_id ON test_results(user_id)', args: [] },
@@ -482,15 +515,9 @@ async function loadTestWithOptions(database: Client, test: any): Promise<Test> {
     optionsByQuestion.set(o.question_id, list);
   }
 
-  const questionWithOptions: Question[] = (questionsResult.rows as any[]).map((q) => ({
-    id: q.id,
-    type: q.type,
-    question: q.question,
-    correctAnswer: q.correct_answer,
-    points: q.points,
-    category: q.category,
-    options: optionsByQuestion.has(q.id) ? optionsByQuestion.get(q.id)! : undefined,
-  }));
+  const questionWithOptions: Question[] = (questionsResult.rows as any[]).map(
+    (q) => mapQuestionRow(q, optionsByQuestion)
+  );
 
   return {
     id: test.id,
@@ -508,12 +535,153 @@ async function loadTestWithOptions(database: Client, test: any): Promise<Test> {
   };
 }
 
+/** One question row plus its options, in the shape the test UI uses. */
+function mapQuestionRow(q: any, optionsByQuestion: Map<string, string[]>): Question {
+  return {
+    id: q.id,
+    type: q.type,
+    question: q.question,
+    correctAnswer: q.correct_answer,
+    points: q.points,
+    category: q.category,
+    options: optionsByQuestion.has(q.id) ? optionsByQuestion.get(q.id)! : undefined,
+  };
+}
+
+// --- Test sharing ----------------------------------------------------------
+// A share token makes a private test reachable through a link without listing
+// it in the public library. Only its owner can create or revoke one.
+
+function generateShareToken(): string {
+  return crypto.randomBytes(12).toString('base64url');
+}
+
+/**
+ * The test's share token, creating it on first use. Returns null when the
+ * user does not own the test. Calling it again returns the same token, so a
+ * link that was already sent keeps working.
+ */
+export async function getOrCreateTestShare(testId: string, userId: string): Promise<string | null> {
+  const database = await getDatabase();
+  const existing = await database.execute({
+    sql: 'SELECT share_token FROM tests WHERE id = ? AND user_id = ?',
+    args: [testId, userId],
+  });
+  const row = existing.rows[0] as { share_token?: string | null } | undefined;
+  if (!row) return null;
+  if (row.share_token) return row.share_token;
+
+  const token = generateShareToken();
+  await database.execute({
+    sql: 'UPDATE tests SET share_token = ? WHERE id = ? AND user_id = ? AND share_token IS NULL',
+    args: [token, testId, userId],
+  });
+  // Two first-time shares racing: hand out whichever token was stored.
+  const stored = await database.execute({
+    sql: 'SELECT share_token FROM tests WHERE id = ?',
+    args: [testId],
+  });
+  return ((stored.rows[0] as any)?.share_token as string | undefined) ?? token;
+}
+
+/** Invalidate the link. Returns whether the user owned the test. */
+export async function revokeTestShare(testId: string, userId: string): Promise<boolean> {
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: 'UPDATE tests SET share_token = NULL WHERE id = ? AND user_id = ?',
+    args: [testId, userId],
+  });
+  return (result.rowsAffected ?? 0) > 0;
+}
+
+/**
+ * Whether a share token is the one issued for this test. The route uses it to
+ * open a private test to someone who is neither its owner nor an admin.
+ */
+export async function matchesTestShare(testId: string, token: string): Promise<boolean> {
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: 'SELECT 1 FROM tests WHERE id = ? AND share_token = ?',
+    args: [testId, token],
+  });
+  return result.rows.length > 0;
+}
+
+/** The test's name regardless of visibility, for a result's title snapshot. */
+export async function getTestTitle(testId: string): Promise<string | null> {
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: 'SELECT title FROM tests WHERE id = ?',
+    args: [testId],
+  });
+  return ((result.rows[0] as any)?.title as string | undefined) ?? null;
+}
+
+/** Topic and title for many tests, regardless of visibility. */
+export async function getTestTopicsByIds(
+  testIds: string[]
+): Promise<Map<string, { topic: string; title: string }>> {
+  const map = new Map<string, { topic: string; title: string }>();
+  const database = await getDatabase();
+  for (const idChunk of chunk(testIds, 500)) {
+    const placeholders = idChunk.map(() => '?').join(',');
+    const result = await database.execute({
+      sql: `SELECT id, topic, title FROM tests WHERE id IN (${placeholders})`,
+      args: idChunk,
+    });
+    for (const row of result.rows as any[]) {
+      map.set(row.id, { topic: row.topic, title: row.title });
+    }
+  }
+  return map;
+}
+
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < arr.length; i += size) {
     out.push(arr.slice(i, i + size));
   }
   return out;
+}
+
+/** Questions with options for many tests, in a bounded number of queries. */
+export async function getQuestionsByTestIds(testIds: string[]): Promise<Map<string, Question[]>> {
+  const map = new Map<string, Question[]>();
+  if (testIds.length === 0) return map;
+  const database = await getDatabase();
+
+  const rows: any[] = [];
+  for (const idChunk of chunk(testIds, 500)) {
+    const placeholders = idChunk.map(() => '?').join(',');
+    const result = await database.execute({
+      sql: `SELECT * FROM questions WHERE test_id IN (${placeholders}) ORDER BY test_id, question_order`,
+      args: idChunk,
+    });
+    rows.push(...(result.rows as any[]));
+  }
+
+  const optionsByQuestion = new Map<string, string[]>();
+  const questionIds = rows.map((q) => q.id as string);
+  for (const idChunk of chunk(questionIds, 500)) {
+    const placeholders = idChunk.map(() => '?').join(',');
+    const options = await database.execute({
+      sql: `SELECT question_id, option_text FROM question_options
+            WHERE question_id IN (${placeholders}) ORDER BY option_order`,
+      args: idChunk,
+    });
+    for (const o of options.rows as any[]) {
+      const list = optionsByQuestion.get(o.question_id) || [];
+      list.push(o.option_text);
+      optionsByQuestion.set(o.question_id, list);
+    }
+  }
+
+  for (const q of rows) {
+    const list = map.get(q.test_id) || [];
+    list.push(mapQuestionRow(q, optionsByQuestion));
+    map.set(q.test_id, list);
+  }
+  return map;
 }
 
 // Load lightweight test summaries (no questions/options) for listings.
@@ -1222,14 +1390,36 @@ export interface TestResultData {
   totalQuestions: number;
   timeSpent: number;
   completedAt?: string;
+  /** The test's name as it was when the attempt was saved. */
+  testTitle?: string | null;
+  /** The user's per-question answers, when the client sent them. */
+  answers?: UserAnswer[];
+}
+
+const MAX_STORED_ANSWERS = 500;
+const MAX_STORED_ANSWER_LENGTH = 5000;
+
+/** Keep only well-formed answers so a tampered payload cannot bloat a row. */
+export function sanitizeAnswers(value: unknown): UserAnswer[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const answers: UserAnswer[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { questionId, answer } = item as Record<string, unknown>;
+    if (typeof questionId !== 'string' || typeof answer !== 'string') continue;
+    answers.push({ questionId, answer: answer.slice(0, MAX_STORED_ANSWER_LENGTH) });
+    if (answers.length >= MAX_STORED_ANSWERS) break;
+  }
+  return answers.length > 0 ? answers : undefined;
 }
 
 export async function saveTestResult(result: TestResultData) {
   const database = await getDatabase();
+  const answers = sanitizeAnswers(result.answers);
   await database.execute({
     sql: `INSERT INTO test_results
-      (id, test_id, user_id, score, total_points, percentage, correct_answers, total_questions, time_spent)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, test_id, user_id, score, total_points, percentage, correct_answers, total_questions, time_spent, test_title, answers_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       result.id,
       result.testId,
@@ -1239,10 +1429,22 @@ export async function saveTestResult(result: TestResultData) {
       result.percentage,
       result.correctAnswers,
       result.totalQuestions,
-      result.timeSpent
+      result.timeSpent,
+      result.testTitle ?? null,
+      answers ? JSON.stringify(answers) : null
     ]
   });
   return result;
+}
+
+/** Read stored answers back; anything malformed reads as "not recorded". */
+function parseStoredAnswers(json: unknown): UserAnswer[] | undefined {
+  if (typeof json !== 'string' || json.length === 0) return undefined;
+  try {
+    return sanitizeAnswers(JSON.parse(json));
+  } catch {
+    return undefined;
+  }
 }
 
 export async function getUserStats(userId: string): Promise<{
@@ -1291,6 +1493,8 @@ export async function getUserTestResults(userId: string): Promise<TestResultData
     totalQuestions: r.total_questions,
     timeSpent: r.time_spent,
     completedAt: r.completed_at,
+    testTitle: r.test_title ?? null,
+    answers: parseStoredAnswers(r.answers_json),
   }));
 }
 

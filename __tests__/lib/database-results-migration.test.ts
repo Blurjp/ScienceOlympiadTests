@@ -185,4 +185,22 @@ describe('test_results migration (real libSQL file)', () => {
     await expect(scalar('SELECT COUNT(*) AS value FROM test_results')).resolves.toBe(2);
     await expect(database.getUserTestResults('someone')).resolves.toHaveLength(1);
   });
+
+  test('the migrated table carries the title snapshot and per-question answers', async () => {
+    const columns = (await inspector.execute('PRAGMA table_info(test_results)')).rows.map((row) => row.name);
+    expect(columns).toEqual(expect.arrayContaining(['test_title', 'answers_json']));
+
+    await database.saveTestResult({
+      id: 'r-3', testId: 'not-persisted', userId: 'someone', score: 1, totalPoints: 2,
+      percentage: 50, correctAnswers: 1, totalQuestions: 2, timeSpent: 60,
+      testTitle: 'Mistake review: Astronomy',
+      answers: [{ questionId: 'q9', answer: 'wrong' }],
+    });
+
+    const stored = (await database.getUserTestResults('someone')).find((result) => result.id === 'r-3');
+    expect(stored).toMatchObject({
+      testTitle: 'Mistake review: Astronomy',
+      answers: [{ questionId: 'q9', answer: 'wrong' }],
+    });
+  });
 });

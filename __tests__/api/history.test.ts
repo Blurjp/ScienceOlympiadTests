@@ -73,6 +73,42 @@ describe('GET /api/history', () => {
       expect(data.results[0].testTopic).toBe('Unknown');
     });
 
+    test('names a shared or deleted test by the title saved with the attempt', async () => {
+      mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as any);
+      mockGetUserTestResults.mockResolvedValue([
+        {
+          ...sampleResults[0],
+          testTitle: 'Mistake review: Astronomy',
+          answers: [{ questionId: 'q-1', answer: 'wrong' }],
+        },
+      ] as any);
+      // The test itself is not visible to the summaries lookup
+      mockGetTestSummaries.mockResolvedValue(new Map());
+
+      const response = await GET(new NextRequest('http://localhost:3000/api/history'));
+      const data = await response.json();
+
+      expect(data.results[0]).toMatchObject({
+        testTitle: 'Mistake review: Astronomy',
+        hasAnswers: true,
+      });
+    });
+
+    test('the live title is preferred over the saved one', async () => {
+      mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as any);
+      mockGetUserTestResults.mockResolvedValue([
+        { ...sampleResults[0], testTitle: 'Old name' },
+      ] as any);
+      mockGetTestSummaries.mockResolvedValue(new Map([['test-1', { title: 'Renamed', topic: 'Astronomy' }]]));
+
+      const response = await GET(new NextRequest('http://localhost:3000/api/history'));
+      const data = await response.json();
+
+      expect(data.results[0].testTitle).toBe('Renamed');
+      // Recorded before per-question answers existed: no mistake review
+      expect(data.results[0].hasAnswers).toBe(false);
+    });
+
     test('returns empty array when no results', async () => {
       mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as any);
       mockGetUserTestResults.mockResolvedValue([]);

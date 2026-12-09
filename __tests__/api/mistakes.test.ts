@@ -1,0 +1,131 @@
+/**
+ * GET /api/mistakes — builds a review test from the questions a user got
+ * wrong, without storing anything.
+ */
+import { NextRequest } from 'next/server';
+import { clearRateLimits } from '@/lib/rate-limit';
+
+jest.mock('@/auth', () => ({ auth: jest.fn() }));
+
+jest.mock('@/lib/database', () => ({
+  getUserTestResults: jest.fn(),
+  getQuestionsByTestIds: jest.fn(),
+  getTestTopicsByIds: jest.fn(),
+}));
+
+import { GET } from '@/app/api/mistakes/route';
+import { auth } from '@/auth';
+import { getQuestionsByTestIds, getTestTopicsByIds, getUserTestResults } from '@/lib/database';
+
+const mockAuth = auth as unknown as jest.MockedFunction<() => Promise<any>>;
+const mockResults = getUserTestResults as jest.MockedFunction<typeof getUserTestResults>;
+const mockQuestions = getQuestionsByTestIds as jest.MockedFunction<typeof getQuestionsByTestIds>;
+const mockTopics = getTestTopicsByIds as jest.MockedFunction<typeof getTestTopicsByIds>;
+
+const question = (id: string, correctAnswer: string) => ({
+  id, type: 'short-answer' as const, question: `Question ${id}?`,
+  correctAnswer, points: 1, category: 'Astronomy',
+});
+
+const signedIn = { user: { id: 'user-1' } };
+
+describe('GET /api/mistakes', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    clearRateLimits();
+    mockAuth.mockResolvedValue(signedIn as never);
+    mockQuestions.mockResolvedValue(new Map([
+      ['test-1', [question('q1', 'Mars'), question('q2', 'Venus'), question('q3', 'Pluto')]],
+    ]));
+    mockTopics.mockResolvedValue(new Map([['test-1', { topic: 'Astronomy', title: 'Astronomy Test' }]]));
+  });
+
+  test('requires a signed-in user', async () => {
+    mockAuth.mockResolvedValue(null as never);
+
+    const response = await GET(new NextRequest('http://localhost/api/mistakes'));
+
+    expect(response.status).toBe(401);
+    expect((await response.json()).signInRequired).toBe(true);
+  });
+
+  test('builds a test from the wrong, blank and unreached questions', async () => {
+    mockResults.mockResolvedValue([{
+      id: 'result-1', testId: 'test-1', score: 1, totalPoints: 3, percentage: 33,
+      correctAnswers: 1, totalQuestions: 3, timeSpent: 60,
+      answers: [{ questionId: 'q1', answer: 'Mars' }, { questionId: 'q2', answer: ' ' }],
+    }] as never);
+
+    const response = await GET(new NextRequest('http://localhost/api/mistakes'));
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data).toMatchObject({ available: true, reviewedAttempts: 1, mistakes: 2 });
+    expect(data.test.questions.map((q: { id: string }) => q.id)).toEqual(['q2', 'q3']);
+    expect(data.test.title).toBe('Mistake review: All topics');
+    expect(mockQuestions).toHaveBeenCalledWith(['test-1']);
+  });
+
+  test('says so when every recorded answer was right', async () => {
+    mockResults.mockResolvedValue([{
+      id: 'result-1', testId: 'test-1', score: 3, totalPoints: 3, percentage: 100,
+      correctAnswers: 3, totalQuestions: 3, timeSpent: 60,
+      answers: [{ questionId: 'q1', answer: 'Mars' }, { questionId: 'q2', answer: 'Venus' }, { questionId: 'q3', answer: 'Pluto' }],
+    }] as never);
+
+    const data = await (await GET(new NextRequest('http://localhost/api/mistakes'))).json();
+
+    expect(data).toMatchObject({ available: false, test: null, reviewedAttempts: 1, mistakes: 0 });
+  });
+
+  test('attempts saved before answers were recorded are reported as nothing to review', async () => {
+    mockResults.mockResolvedValue([{
+      id: 'old', testId: 'test-1', score: 1, totalPoints: 3, percentage: 33,
+      correctAnswers: 1, totalQuestions: 3, timeSpent: 60,
+    }] as never);
+
+    const data = await (await GET(new NextRequest('http://localhost/api/mistakes'))).json();
+
+    expect(data).toEqual({ available: false, test: null, reviewedAttempts: 0, mistakes: 0 });
+    // No point loading questions for an attempt that cannot be reviewed
+    expect(mockQuestions).not.toHaveBeenCalled();
+  });
+
+  test('resultId limits the review to that one attempt', async () => {
+    mockResults.mockResolvedValue([
+      {
+        id: 'newest', testId: 'test-1', score: 0, totalPoints: 3, percentage: 0,
+        correctAnswers: 0, totalQuestions: 3, timeSpent: 60,
+        answers: [{ questionId: 'q1', answer: 'x' }],
+      },
+      {
+        id: 'older', testId: 'test-1', score: 0, totalPoints: 3, percentage: 0,
+        correctAnswers: 0, totalQuestions: 3, timeSpent: 60,
+        answers: [{ questionId: 'q1', answer: 'wrong' }, { questionId: 'q2', answer: 'wrong' }],
+      },
+    ] as never);
+
+    const response = await GET(new NextRequest('http://localhost/api/mistakes?resultId=older'));
+    const data = await response.json();
+
+    expect(data.reviewedAttempts).toBe(1);
+    expect(data.test.questions.map((q: { id: string }) => q.id)).toEqual(['q1', 'q2', 'q3']);
+  });
+
+  test('a topic filter is passed through to the selection', async () => {
+    mockResults.mockResolvedValue([{
+      id: 'result-1', testId: 'test-1', score: 0, totalPoints: 3, percentage: 0,
+      correctAnswers: 0, totalQuestions: 3, timeSpent: 60,
+      answers: [{ questionId: 'q1', answer: 'x' }],
+    }] as never);
+
+    const response = await GET(new NextRequest('http://localhost/api/mistakes?topic=Astronomy'));
+    const data = await response.json();
+
+    expect(data.test.title).toBe('Mistake review: Astronomy');
+    expect(data.test.topic).toBe('Astronomy');
+
+    const other = await (await GET(new NextRequest('http://localhost/api/mistakes?topic=Meteorology'))).json();
+    expect(other.available).toBe(false);
+  });
+});
