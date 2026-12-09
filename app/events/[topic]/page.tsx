@@ -12,7 +12,8 @@ import { slugifyTopic, unslugifyTopic, topicDescriptionBlocks, eventFaq } from '
 import { getIndexableTestsByTopic } from '@/lib/database';
 import { buildTestPath, difficultyLabel, difficultySlug } from '@/lib/test-pages';
 import { SEASON_2027_DIVISIONS, SEASON_2027_THEMES } from '@/lib/divisions';
-import { CheckCircle2, FileText, Sparkles, Upload, BarChart3 } from 'lucide-react';
+import { eventWikiUrl } from '@/lib/resources';
+import { CheckCircle2, ExternalLink, FileText, Sparkles, Upload, BarChart3 } from 'lucide-react';
 
 interface EventPageProps {
   params: { topic: string };
@@ -104,6 +105,11 @@ export default async function EventPage({ params }: EventPageProps) {
     idx === -1
       ? DEFAULT_TOPICS.slice(0, 6)
       : Array.from({ length: 6 }, (_, k) => DEFAULT_TOPICS[(idx + 1 + k) % DEFAULT_TOPICS.length]);
+
+  // Scioly.org wiki page for this event - links to its past tests on
+  // the Test Exchange. Undefined for unmapped topics; the section below
+  // then shows only the generic resources link.
+  const wikiUrl = eventWikiUrl(topic);
 
   const faqJsonLd = {
     '@context': 'https://schema.org',
@@ -228,6 +234,41 @@ export default async function EventPage({ params }: EventPageProps) {
             </div>
           </section>
         )}
+
+        {/* Real past tests */}
+        <section className="mt-12 rounded-xl border border-blue-200 bg-white p-6 shadow-sm" aria-labelledby="past-tests-heading">
+          <h2 id="past-tests-heading" className="text-2xl font-bold text-gray-900">
+            Find Real Past {topic} Tests
+          </h2>
+          <p className="mt-2 text-gray-600">
+            Actual tournament tests are the best way to learn {topic} question
+            style and real difficulty. The community wiki event page links to
+            past {topic} tests and answer keys from every archived season.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {wikiUrl && (
+              <a
+                href={wikiUrl}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center gap-1.5 rounded-full border bg-gray-50 px-4 py-2 text-sm text-gray-700 hover:border-blue-400 hover:text-blue-600 transition-colors"
+              >
+                {topic} on Scioly.org
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
+            <Link
+              href="/resources"
+              className="inline-flex items-center gap-1.5 rounded-full border bg-gray-50 px-4 py-2 text-sm text-gray-700 hover:border-blue-400 hover:text-blue-600 transition-colors"
+            >
+              All past-test resources
+            </Link>
+          </div>
+          <p className="mt-3 text-xs text-gray-500">
+            Community-shared tests are for training use only and remain the
+            property of their authors and tournaments.
+          </p>
+        </section>
 
         {/* What's tested */}
         <section className="mt-12">

@@ -30,6 +30,12 @@ export default async function Header() {
               >
                 Contact
               </Link>
+              <Link
+                href="/resources"
+                className="text-gray-700 hover:text-blue-600 transition-colors flex items-center"
+              >
+                Resources
+              </Link>
               {session && (
                 <Link
                   href="/import"

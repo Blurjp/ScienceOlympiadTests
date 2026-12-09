@@ -30,6 +30,12 @@ export default function Footer() {
               About
             </Link>
             <Link
+              href="/resources"
+              className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
+            >
+              Resources
+            </Link>
+            <Link
               href="/contact"
               className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
             >
