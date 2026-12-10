@@ -120,6 +120,36 @@ describe('GET /api/history', () => {
       expect(response.status).toBe(200);
       expect(data.results).toEqual([]);
     });
+
+    test('returns the practice streak over the stored timestamps', async () => {
+      // Today and yesterday, written the way SQLite stores them (UTC, no zone)
+      const utcDay = (offset: number) =>
+        new Date(Date.now() - offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as any);
+      mockGetUserTestResults.mockResolvedValue([
+        { ...sampleResults[0], id: 'r-today', completedAt: `${utcDay(0)} 09:00:00` },
+        { ...sampleResults[0], id: 'r-yesterday', completedAt: `${utcDay(1)} 18:00:00` },
+      ] as any);
+      mockGetTestSummaries.mockResolvedValue(new Map());
+
+      const data = await (await GET(new NextRequest('http://localhost:3000/api/history'))).json();
+
+      expect(data.streak).toEqual({ current: 2, longest: 2, activeDays: 2 });
+    });
+
+    test('does not turn an undated attempt into a day of practice', async () => {
+      mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as any);
+      mockGetUserTestResults.mockResolvedValue([
+        { ...sampleResults[0], completedAt: null },
+      ] as any);
+      mockGetTestSummaries.mockResolvedValue(new Map());
+
+      const data = await (await GET(new NextRequest('http://localhost:3000/api/history'))).json();
+
+      // The list shows the attempt with a display date; the streak does not count it
+      expect(data.results[0].completedAt).toBeTruthy();
+      expect(data.streak).toEqual({ current: 0, longest: 0, activeDays: 0 });
+    });
   });
 
   describe('unauthenticated user', () => {

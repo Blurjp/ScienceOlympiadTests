@@ -4,7 +4,7 @@
  * ShareTestButton: create a link, copy it, revoke it.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ShareTestButton } from '@/components/scioly/share-test-button';
 
 jest.mock('lucide-react', () => ({
@@ -29,22 +29,31 @@ function mockFetch(responses: { ok: boolean; body?: unknown; reject?: boolean }[
 }
 
 /**
- * Press Share and wait until the 2-second "Copied" flash has cleared, so the
- * button reads "Copy link" again.
+ * Press Share, wait for the link to be copied, then end the 2-second
+ * "Copied" flash by advancing the clock, so the button reads "Copy link".
  */
 async function share() {
   fireEvent.click(screen.getByRole('button', { name: /^Share$/i }));
   await screen.findByText('Copied');
-  await screen.findByRole('button', { name: /Copy link/i }, { timeout: 3000 });
+  act(() => { jest.advanceTimersByTime(2000); });
+  await screen.findByRole('button', { name: /Copy link/i });
 }
 
 describe('ShareTestButton', () => {
   beforeEach(() => {
+    // The "Copied" flash is a real 2-second timer. Drive it by hand: waiting
+    // on wall-clock time made this file most of the suite's run time, with a
+    // thin margin between the flash and the polling timeout.
+    jest.useFakeTimers();
     jest.clearAllMocks();
     writeText.mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     window.alert = jest.fn();
     window.confirm = jest.fn(() => true);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   test('creates the link on first use and copies it to the clipboard', async () => {

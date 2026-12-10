@@ -1,39 +1,86 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Flag, Loader2 } from 'lucide-react';
+import {
+  MAX_QUESTION_REPORT_COMMENT_LENGTH,
+  QUESTION_REPORT_REASON_LABELS,
+  QUESTION_REPORT_REASONS,
+  type QuestionReportReason,
+} from '@/lib/question-reports';
 
 interface ReportQuestionButtonProps {
-  testId: string;
   questionId: string;
   className?: string;
 }
 
-const REASONS = [
-  { value: 'wrong-answer', label: 'The answer key is wrong' },
-  { value: 'unclear', label: 'The question is unclear or ambiguous' },
-  { value: 'typo', label: 'Typo or formatting problem' },
-  { value: 'other', label: 'Something else' },
-] as const;
-
-type Reason = (typeof REASONS)[number]['value'];
+type Outcome = 'sent' | 'duplicate' | 'signin' | null;
 
 /**
  * "Report" on a reviewed question. Opens a small inline form; the report
  * lands in the admin review queue with a snapshot of the question, so it
  * stays readable after the test is edited or deleted. Signed-in only, and
- * one open report per user and question.
+ * one open report per user and question. The server finds the question and
+ * its test from the id alone.
  */
-export function ReportQuestionButton({ testId, questionId, className }: ReportQuestionButtonProps) {
+export function ReportQuestionButton({ questionId, className }: ReportQuestionButtonProps) {
+  const { status: sessionStatus } = useSession();
+  const signedIn = sessionStatus === 'authenticated';
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<Reason>('wrong-answer');
+  const [reason, setReason] = useState<QuestionReportReason>('wrong-answer');
   const [comment, setComment] = useState('');
   const [sending, setSending] = useState(false);
-  const [outcome, setOutcome] = useState<'sent' | 'duplicate' | 'signin' | null>(null);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const wasSignedIn = useRef(signedIn);
+  const latestOutcome = useRef<Outcome>(null);
+  const returnFocusToTrigger = useRef(false);
+
+  // The status line to move focus to when it appears: a submitted report,
+  // the sign-in prompt, or a form that a lapsed session has just closed
+  const focusStatus = outcome ?? (open && sessionStatus === 'unauthenticated' ? true : null);
+  const lastFocusStatus = useRef<unknown>(undefined);
+
+  // Swapping the form for a status line would drop focus onto the document
+  // body; move it to the line that says what happened instead.
+  useEffect(() => {
+    if (focusStatus === null) {
+      // The line is gone, so the next one to appear is news to the user
+      lastFocusStatus.current = null;
+      return;
+    }
+    if (focusStatus === lastFocusStatus.current) return;
+    lastFocusStatus.current = focusStatus;
+    statusRef.current?.focus();
+  }, [focusStatus]);
+
+  // "Sign in to report" is not a dead end: once the session says signed in
+  // (another tab, or the link followed), the form is offered again, with
+  // focus back on its trigger
+  useEffect(() => {
+    latestOutcome.current = outcome;
+  }, [outcome]);
+
+  useEffect(() => {
+    if (signedIn && !wasSignedIn.current && latestOutcome.current === 'signin') {
+      setOutcome(null);
+      returnFocusToTrigger.current = true;
+    }
+    wasSignedIn.current = signedIn;
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (returnFocusToTrigger.current && triggerRef.current) {
+      returnFocusToTrigger.current = false;
+      triggerRef.current.focus();
+    }
+  });
 
   const submit = async () => {
     if (sending) return;
@@ -43,7 +90,6 @@ export function ReportQuestionButton({ testId, questionId, className }: ReportQu
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          testId,
           questionId,
           reason,
           comment: comment.trim() || undefined,
@@ -66,9 +112,29 @@ export function ReportQuestionButton({ testId, questionId, className }: ReportQu
     }
   };
 
+  // A visitor who is not signed in cannot report, so say so up front rather
+  // than letting them fill the form in and discarding it after a 401
+  if (sessionStatus === 'unauthenticated' || outcome === 'signin') {
+    return (
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        className={`text-sm text-gray-600 ${className ?? ''}`}
+        role="status"
+      >
+        <Link href="/login" className="text-blue-600 hover:underline">Sign in</Link> to report questions.
+      </p>
+    );
+  }
+
   if (outcome === 'sent' || outcome === 'duplicate') {
     return (
-      <p className={`text-sm text-gray-600 ${className ?? ''}`} role="status">
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        className={`text-sm text-gray-600 ${className ?? ''}`}
+        role="status"
+      >
         {outcome === 'duplicate'
           ? 'You already reported this question — thanks.'
           : 'Thanks — our team will review this question.'}
@@ -76,18 +142,13 @@ export function ReportQuestionButton({ testId, questionId, className }: ReportQu
     );
   }
 
-  if (outcome === 'signin') {
-    return (
-      <p className={`text-sm text-gray-600 ${className ?? ''}`} role="status">
-        <Link href="/login" className="text-blue-600 hover:underline">Sign in</Link> to report questions.
-      </p>
-    );
-  }
-
   return (
     <div className={className}>
       <Button
+        ref={triggerRef}
         onClick={() => setOpen((value) => !value)}
+        // Nothing can be reported until it is known whether the visitor is signed in
+        disabled={sessionStatus === 'loading'}
         variant="ghost"
         size="sm"
         aria-expanded={open}
@@ -103,11 +164,11 @@ export function ReportQuestionButton({ testId, questionId, className }: ReportQu
           <select
             id={`report-reason-${questionId}`}
             value={reason}
-            onChange={(event) => setReason(event.target.value as Reason)}
+            onChange={(event) => setReason(event.target.value as QuestionReportReason)}
             className="mt-1 flex h-9 w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
           >
-            {REASONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+            {QUESTION_REPORT_REASONS.map((value) => (
+              <option key={value} value={value}>{QUESTION_REPORT_REASON_LABELS[value]}</option>
             ))}
           </select>
 
@@ -117,9 +178,11 @@ export function ReportQuestionButton({ testId, questionId, className }: ReportQu
           <Textarea
             id={`report-comment-${questionId}`}
             value={comment}
-            onChange={(event) => setComment(event.target.value.slice(0, 1000))}
+            onChange={(event) =>
+              setComment(event.target.value.slice(0, MAX_QUESTION_REPORT_COMMENT_LENGTH))
+            }
             rows={2}
-            maxLength={1000}
+            maxLength={MAX_QUESTION_REPORT_COMMENT_LENGTH}
             placeholder="e.g. the key should be B because…"
             className="mt-1 bg-white"
           />
@@ -129,7 +192,15 @@ export function ReportQuestionButton({ testId, questionId, className }: ReportQu
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Flag className="h-4 w-4" />}
               Send report
             </Button>
-            <Button onClick={() => setOpen(false)} disabled={sending} variant="ghost" size="sm">
+            <Button
+              onClick={() => {
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+              disabled={sending}
+              variant="ghost"
+              size="sm"
+            >
               Cancel
             </Button>
           </div>

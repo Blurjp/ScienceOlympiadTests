@@ -4,6 +4,7 @@ import { Test, Question, TestSummary, UserAnswer } from './types';
 import { normalizeTopic } from './topic-utils';
 import { mapDifficultyForDatabase } from './difficulty';
 import { computeStreaks, type StreakStats } from './streaks';
+import { QUESTION_REPORT_REASONS, type QuestionReportReason } from './question-reports';
 
 let db: Client | null = null;
 let initialized = false;
@@ -1467,7 +1468,8 @@ export async function getUserStats(userId: string): Promise<{
       args: [userId]
     }),
     database.execute({
-      sql: `SELECT completed_at FROM test_results WHERE user_id = ?`,
+      // One row per practised day is all the streak needs
+      sql: `SELECT DISTINCT date(completed_at) AS day FROM test_results WHERE user_id = ?`,
       args: [userId]
     }),
   ]);
@@ -1479,7 +1481,7 @@ export async function getUserStats(userId: string): Promise<{
     testsCompleted: stats?.count || 0,
     averageScore: Math.round(stats?.avg_score || 0),
     testsCreated: created?.count || 0,
-    streak: computeStreaks((attemptDays.rows as any[]).map((row) => row.completed_at)),
+    streak: computeStreaks((attemptDays.rows as any[]).map((row) => row.day)),
   };
 }
 
@@ -3048,15 +3050,6 @@ export async function getRecentFeedback(limit: number = 100): Promise<FeedbackRe
 // Question reports: "this question is wrong" from the results screen
 // ---------------------------------------------------------------------------
 
-export type QuestionReportReason = 'wrong-answer' | 'unclear' | 'typo' | 'other';
-
-export const QUESTION_REPORT_REASONS: readonly QuestionReportReason[] = [
-  'wrong-answer',
-  'unclear',
-  'typo',
-  'other',
-];
-
 let questionReportTablesInit: Promise<void> | null = null;
 
 export function initializeQuestionReportTables(): Promise<void> {
@@ -3079,80 +3072,184 @@ async function doInitializeQuestionReportTables() {
       user_id TEXT,
       reason TEXT NOT NULL,
       comment TEXT,
-      -- Snapshots keep a report readable after its test is edited or deleted
+      -- Snapshots keep a report readable, and a wrong-key report judgeable,
+      -- after its test is edited or deleted
       question_text TEXT,
+      question_options TEXT,
+      correct_answer TEXT,
       test_title TEXT,
       status TEXT NOT NULL DEFAULT 'open',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       resolved_at DATETIME
     )
   `);
+
+  // Columns added after the table first shipped. CREATE TABLE IF NOT EXISTS
+  // never rewrites an existing table, so the ALTER is what brings a database
+  // that already has the table up to date (a no-op failure once the column is there).
+  for (const column of ['question_options TEXT', 'correct_answer TEXT']) {
+    try {
+      await database.execute(`ALTER TABLE question_reports ADD COLUMN ${column}`);
+    } catch (error) {
+      // Only "already there" is expected. Anything else (a locked or
+      // unreachable database) must fail the initialization, which resets and
+      // is retried on the next call: hiding it would leave every report
+      // insert failing until the process restarts.
+      if (!/duplicate column name/i.test(String((error as Error)?.message ?? error))) throw error;
+    }
+  }
+
   await database.execute(
     `CREATE INDEX IF NOT EXISTS idx_question_reports_status ON question_reports(status, created_at DESC)`
   );
   await database.execute(
     `CREATE INDEX IF NOT EXISTS idx_question_reports_question ON question_reports(question_id)`
   );
+
+  // One open report per user and question. The lookup in saveQuestionReport
+  // is the fast path; this index is the guarantee when two requests pass that
+  // lookup at once. Reports written before the index existed are closed first
+  // (the oldest of each set stays open), or the index could not be built. This
+  // runs once per database: afterwards nothing can create a duplicate, and
+  // closing reports on every start would hide them from the review queue.
+  const hasUniqueIndex = await database.execute({
+    sql: "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'idx_question_reports_one_open'",
+    args: [],
+  });
+  if (hasUniqueIndex.rows.length === 0) {
+    // One transaction, so a report cannot slip in between the two statements
+    await database.batch([
+      {
+        sql: `UPDATE question_reports
+              SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP
+              WHERE status = 'open'
+                AND user_id IS NOT NULL
+                AND id NOT IN (
+                  SELECT MIN(id) FROM question_reports
+                  WHERE status = 'open' AND user_id IS NOT NULL
+                  GROUP BY question_id, user_id
+                )`,
+        args: [],
+      },
+      {
+        sql: `CREATE UNIQUE INDEX IF NOT EXISTS idx_question_reports_one_open
+              ON question_reports(question_id, user_id) WHERE status = 'open'`,
+        args: [],
+      },
+    ], 'write');
+  }
 }
 
 export interface QuestionReportInput {
-  testId: string;
   questionId: string;
-  userId?: string;
+  userId: string;
   reason: QuestionReportReason;
   comment?: string;
 }
 
+const OPEN_REPORT_FOR_USER_SQL = `SELECT id FROM question_reports
+          WHERE question_id = ? AND user_id = ? AND status = 'open'`;
+
 /**
- * Save a report. A user has at most one open report per question: a repeat
- * is a no-op that reports `duplicate`, so a button pressed twice cannot
- * flood the review queue.
+ * The question behind a report, with what the admin needs to judge it. Only a
+ * question from a test this user may see is returned: a public test, their
+ * own, one its owner shares, or one they attempted. Anything else answers the
+ * same way as an unknown id, so a hidden id is never confirmed (the rule the
+ * test endpoint follows as well).
+ */
+const REPORTABLE_QUESTION_SQL = `SELECT q.question, q.correct_answer, q.test_id, t.title AS test_title
+          FROM questions q
+          JOIN tests t ON t.id = q.test_id
+          WHERE q.id = ?
+            AND (
+              t.is_public = 1
+              OR t.user_id = ?
+              OR t.share_token IS NOT NULL
+              OR EXISTS (SELECT 1 FROM test_results r WHERE r.test_id = q.test_id AND r.user_id = ?)
+            )`;
+
+const QUESTION_OPTIONS_SQL =
+  'SELECT option_text FROM question_options WHERE question_id = ? ORDER BY option_order';
+
+/**
+ * Save a report, or return null when the question cannot be reported: there
+ * is no stored question with that id, or its test is one this user may not
+ * see. A report therefore cannot be filed against a made-up id, a question
+ * the student's test never saved, or someone else's private test.
+ *
+ * Everything the admin reads comes from the question's own row, never from
+ * the request: the snapshot, the test title, and the test id (a mistake
+ * review has no test of its own).
+ *
+ * A user has at most one open report per question: a repeat is a no-op that
+ * reports `duplicate`, so a button pressed twice cannot flood the review
+ * queue. A unique index keeps that true when two requests race.
  */
 export async function saveQuestionReport(
   input: QuestionReportInput
-): Promise<{ id: string; duplicate: boolean }> {
+): Promise<{ id: string; duplicate: boolean } | null> {
   await initializeQuestionReportTables();
   const database = await getDatabase();
 
-  if (input.userId) {
-    const existing = await database.execute({
-      sql: `SELECT id FROM question_reports
-            WHERE question_id = ? AND user_id = ? AND status = 'open'`,
-      args: [input.questionId, input.userId],
-    });
-    if (existing.rows.length > 0) {
-      return { id: (existing.rows[0] as any).id as string, duplicate: true };
-    }
+  const openReportArgs = [input.questionId, input.userId];
+  const existing = await database.execute({ sql: OPEN_REPORT_FOR_USER_SQL, args: openReportArgs });
+  if (existing.rows[0]) {
+    return { id: String(existing.rows[0].id), duplicate: true };
   }
 
-  const [questionRow, testRow] = await Promise.all([
-    database.execute({
-      sql: 'SELECT question FROM questions WHERE id = ?',
-      args: [input.questionId],
-    }),
-    database.execute({
-      sql: 'SELECT title FROM tests WHERE id = ?',
-      args: [input.testId],
-    }),
-  ]);
-
-  const id = `report-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`;
-  await database.execute({
-    sql: `INSERT INTO question_reports
-            (id, test_id, question_id, user_id, reason, comment, question_text, test_title)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [
-      id,
-      input.testId,
-      input.questionId,
-      input.userId ?? null,
-      input.reason,
-      input.comment?.trim() || null,
-      ((questionRow.rows[0] as any)?.question as string | undefined) ?? null,
-      ((testRow.rows[0] as any)?.title as string | undefined) ?? null,
-    ],
+  // One transaction, so the prompt, its choices and the key are read as of a
+  // single moment even if the test is being edited
+  const [questionResult, optionsResult] = await database.batch([
+    { sql: REPORTABLE_QUESTION_SQL, args: [input.questionId, input.userId, input.userId] },
+    { sql: QUESTION_OPTIONS_SQL, args: [input.questionId] },
+  ], 'read');
+  const questionRow = questionResult.rows[0];
+  if (!questionRow) return null;
+  // Rows are untyped: read only what is text, so an unexpected value cannot
+  // reach the review queue as a snapshot
+  const text = (row: Record<string, unknown>, column: string): string | null => {
+    const value = row[column];
+    return typeof value === 'string' ? value : null;
+  };
+  const options = optionsResult.rows.flatMap((row) => {
+    const option = text(row, 'option_text');
+    return option === null ? [] : [option];
   });
-  return { id, duplicate: false };
+  const args = [
+    `report-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`,
+    text(questionRow, 'test_id'),
+    input.questionId,
+    input.userId,
+    input.reason,
+    input.comment?.trim() || null,
+    text(questionRow, 'question'),
+    options.length > 0 ? JSON.stringify(options) : null,
+    text(questionRow, 'correct_answer'),
+    text(questionRow, 'test_title'),
+  ];
+  const reportId = args[0] as string;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const insert = await database.execute({
+      sql: `INSERT INTO question_reports
+              (id, test_id, question_id, user_id, reason, comment,
+               question_text, question_options, correct_answer, test_title)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (question_id, user_id) WHERE status = 'open' DO NOTHING`,
+      args,
+    });
+    // A driver that reports no count is read as a plain, successful insert
+    if (insert.rowsAffected !== 0) return { id: reportId, duplicate: false };
+
+    // Ignored: another request opened this report first
+    const raced = await database.execute({ sql: OPEN_REPORT_FOR_USER_SQL, args: openReportArgs });
+    if (raced.rows[0]) {
+      return { id: String(raced.rows[0].id), duplicate: true };
+    }
+    // Unless that report was resolved again in between, in which case there
+    // is room for this one after all: try once more
+  }
+  throw new Error(`Could not store a question report for question ${input.questionId}`);
 }
 
 export type QuestionReportStatus = 'open' | 'resolved';
@@ -3165,10 +3262,27 @@ export interface QuestionReport {
   reason: QuestionReportReason;
   comment: string | null;
   questionText: string | null;
+  /** The question's choices at report time; null when it had none. */
+  options: string[] | null;
+  /** The stored answer key at report time. */
+  correctAnswer: string | null;
   testTitle: string | null;
   status: QuestionReportStatus;
   createdAt: string | null;
   resolvedAt: string | null;
+}
+
+/** Read a stored choices snapshot back; anything malformed reads as "none". */
+function parseStoredOptions(json: unknown): string[] | null {
+  if (typeof json !== 'string' || json.length === 0) return null;
+  try {
+    const options: unknown = JSON.parse(json);
+    return Array.isArray(options) && options.every((option) => typeof option === 'string')
+      ? (options as string[])
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function mapQuestionReport(row: any): QuestionReport {
@@ -3179,6 +3293,8 @@ function mapQuestionReport(row: any): QuestionReport {
     userId: row.user_id ?? null,
     comment: row.comment ?? null,
     questionText: row.question_text ?? null,
+    options: parseStoredOptions(row.question_options),
+    correctAnswer: row.correct_answer ?? null,
     testTitle: row.test_title ?? null,
     createdAt: row.created_at ?? null,
     resolvedAt: row.resolved_at ?? null,
@@ -3199,7 +3315,7 @@ export async function getQuestionReports(
   const result = await database.execute({
     sql: `SELECT * FROM question_reports
           ${status === 'all' ? '' : 'WHERE status = ?'}
-          ORDER BY created_at DESC
+          ORDER BY created_at DESC, id DESC
           LIMIT ${capped}`,
     args: status === 'all' ? [] : [status],
   });
@@ -3221,8 +3337,9 @@ export async function resolveQuestionReport(id: string): Promise<boolean> {
 export async function countOpenQuestionReports(): Promise<number> {
   await initializeQuestionReportTables();
   const database = await getDatabase();
-  const result = await database.execute(
-    "SELECT COUNT(*) AS count FROM question_reports WHERE status = 'open'"
-  );
+  const result = await database.execute({
+    sql: "SELECT COUNT(*) AS count FROM question_reports WHERE status = 'open'",
+    args: [],
+  });
   return Number((result.rows[0] as any)?.count) || 0;
 }

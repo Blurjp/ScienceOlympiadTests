@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Test, TestSummary, UserAnswer, ViewType } from '@/lib/types';
@@ -11,7 +11,7 @@ import { ShareTestButton } from '@/components/scioly/share-test-button';
 import { ProFeatureModal } from '@/components/subscription/pro-feature-modal';
 import { getActivePromotion, type ActivePromotion } from '@/lib/promotion';
 import { SEASON_2027_DIVISIONS } from '@/lib/divisions';
-import { computeStreaks } from '@/lib/streaks';
+import type { StreakStats } from '@/lib/streaks';
 import {
   loadGeneratorPrefs,
   saveGeneratorPrefs,
@@ -125,6 +125,11 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   const [isLoading, setIsLoading] = useState(initialTests.length === 0);
   const [testHistory, setTestHistory] = useState<TestResultWithTest[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  // Computed by /api/history: one clock (the server's) and the raw stored
+  // timestamps, so the badge cannot disagree with the history and profile pages
+  const [streak, setStreak] = useState<StreakStats | null>(null);
+  const historyRequest = useRef(0);
+  const historyAccountId = useRef<string | null>(null);
 
   // Test library search / ownership filter state
   const [searchInput, setSearchInput] = useState('');
@@ -285,12 +290,22 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
 
   // Load history when user is logged in
   useEffect(() => {
-    if (session?.user) {
-      loadHistory();
-    } else {
+    const accountId = session?.user?.id;
+    if (!accountId) {
       // Ownership filter needs a session - never leave it stuck on
       setOnlyMyTests(false);
     }
+    // Scores and streak belong to the account that earned them. On sign-out,
+    // or a change of account, drop them along with any request still in
+    // flight for the one before
+    if (historyAccountId.current !== (accountId ?? null)) {
+      historyAccountId.current = accountId ?? null;
+      historyRequest.current += 1;
+      setTestHistory((history) => (history.length > 0 ? [] : history));
+      setStreak(null);
+      setIsLoadingHistory(false);
+    }
+    if (accountId) loadHistory();
   }, [session]);
 
   // Reload when any library filter changes
@@ -406,16 +421,32 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
     }
   };
 
-  const loadHistory = async () => {
-    setIsLoadingHistory(true);
+  /**
+   * `quiet` skips the loading state, for a refresh that runs in the
+   * background (after a result is saved) and must not blank the library.
+   *
+   * Only the newest request may write history state: a slower, older one, or
+   * one that outlives the session that asked for it, is dropped.
+   */
+  const loadHistory = async (options?: { quiet?: boolean }) => {
+    const requestId = ++historyRequest.current;
+    const quiet = options?.quiet === true;
+    if (!quiet) setIsLoadingHistory(true);
     try {
       const response = await fetch('/api/history');
+      if (!response.ok) throw new Error(`History request failed with ${response.status}`);
       const data = await response.json();
+      if (requestId !== historyRequest.current) return;
       setTestHistory(data.results || []);
+      setStreak(data.streak ?? null);
     } catch (error) {
+      // A failed refresh keeps what is already on screen
       console.error('Error loading history:', error);
     } finally {
-      setIsLoadingHistory(false);
+      // The current request owns the loading state, and a request that showed
+      // it always clears it: otherwise a quiet refresh that superseded it,
+      // and then hung, would leave the library on "Loading…"
+      if (requestId === historyRequest.current || !quiet) setIsLoadingHistory(false);
     }
   };
 
@@ -456,12 +487,6 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   const getLatestResultForTest = (testId: string): TestResultWithTest | undefined => {
     return testHistory.find(r => r.testId === testId);
   };
-
-  // Shown in the library toolbar; the same rule as the history page's card
-  const streak = useMemo(
-    () => computeStreaks(testHistory.map((result) => result.completedAt)),
-    [testHistory]
-  );
 
   // Starting a test: listings carry only summaries, so fetch the full test
   // (with questions) on demand unless we already have it (e.g. a freshly
@@ -817,6 +842,7 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
           userId={session?.user?.id}
           onRetakeTest={handleRetakeTest}
           onBackToHome={handleBackToHome}
+          onResultSaved={() => loadHistory({ quiet: true })}
         />
       </>
     );
@@ -1331,13 +1357,17 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
             </div>
             {session?.user && (
               <>
-                {streak.current > 0 && (
+                {streak && streak.current > 0 && (
                   <span
                     className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1.5 text-sm font-medium text-orange-700 shrink-0"
                     title={`Best streak: ${streak.longest} days · ${streak.activeDays} active days`}
                   >
                     <Flame className="h-4 w-4" />
                     {streak.current}-day streak
+                    {/* The title above is hover-only; say it for screen readers too */}
+                    <span className="sr-only">
+                      , best {streak.longest} days, {streak.activeDays} active days
+                    </span>
                   </span>
                 )}
                 <Button

@@ -26,7 +26,9 @@ describe('computeStreaks', () => {
   });
 
   test('several attempts on one day count once', () => {
-    const morning = new Date(day(0)).setHours(9, 0, 0, 0);
+    // Built in UTC like every other fixture: computeStreaks buckets by UTC
+    // day, so a local-time setHours() would land on a second day at UTC+9
+    const morning = new Date(day(0)).setUTCHours(9, 0, 0, 0);
     expect(computeStreaks([day(0), day(0), new Date(morning).toISOString()], NOW))
       .toEqual({ current: 1, longest: 1, activeDays: 1 });
   });

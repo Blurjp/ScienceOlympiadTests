@@ -25,6 +25,7 @@ import {
   X,
   Flag,
 } from 'lucide-react';
+import { QUESTION_REPORT_REASON_BADGES, type QuestionReportReason } from '@/lib/question-reports';
 
 interface AdminStats {
   totalUsers: number;
@@ -88,19 +89,16 @@ interface QuestionReportInfo {
   id: string;
   testId: string;
   questionId: string;
-  reason: string;
+  reason: QuestionReportReason;
   comment: string | null;
   questionText: string | null;
+  /** The question's choices as they were when it was reported. */
+  options: string[] | null;
+  /** The stored answer key as it was when it was reported. */
+  correctAnswer: string | null;
   testTitle: string | null;
   createdAt: string | null;
 }
-
-const REPORT_REASON_LABELS: Record<string, string> = {
-  'wrong-answer': 'Wrong answer key',
-  unclear: 'Unclear question',
-  typo: 'Typo / formatting',
-  other: 'Other',
-};
 
 interface AdminTestSummary {
   id: string;
@@ -248,8 +246,23 @@ export default function AdminPage() {
 
   // Question reports ("this question is wrong" from the results screen)
   const [questionReports, setQuestionReports] = useState<QuestionReportInfo[]>([]);
+  const [openReportTotal, setOpenReportTotal] = useState(0);
   const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState<string | null>(null);
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(null);
+  // Only the newest queue request may write; see loadQuestionReports
+  const reportsRequest = useRef(0);
+  // Counts admin logins on this screen: a request that outlives the session
+  // that sent it must not touch the queue
+  const adminSession = useRef(0);
+  const [queueNotice, setQueueNotice] = useState<string | null>(null);
+  const queueNoticeRef = useRef<HTMLParagraphElement>(null);
+
+  // Resolving or retrying removes the button that had keyboard focus; park
+  // it on the line that says what happened, just above the remaining reports
+  useEffect(() => {
+    if (queueNotice) queueNoticeRef.current?.focus();
+  }, [queueNotice]);
 
   // Default to "all selected" when the audience itself changes; refreshing the
   // same audience must keep the admin's cherry-picked selection.
@@ -323,22 +336,63 @@ export default function AdminPage() {
     setWinBackLoading(false);
   };
 
-  const loadQuestionReports = async () => {
-    setReportsLoading(true);
+  /** How many open reports are left, phrased for the queue's status line. */
+  const describeOpenReports = (remaining: number) =>
+    remaining === 0
+      ? 'No open reports remain.'
+      : `${remaining} open ${remaining === 1 ? 'report' : 'reports'} remain.`;
+
+  /**
+   * Load the queue. `quiet` keeps the current list on screen while it is
+   * replaced (after a report is resolved). Resolves to the number of open
+   * reports, to null when the queue could not be read, or to undefined when
+   * a newer request superseded it and now owns the screen.
+   *
+   * Only the newest request may write: a slower, older one, or one that
+   * outlives the session that asked for it, is dropped.
+   */
+  const loadQuestionReports = async (options?: { quiet?: boolean }): Promise<number | null | undefined> => {
+    const requestId = ++reportsRequest.current;
+    if (options?.quiet !== true) {
+      setReportsLoading(true);
+      // A freshly loaded list states its own count
+      setQueueNotice(null);
+    }
+    setReportsError(null);
     try {
       const response = await fetch('/api/admin/question-reports?status=open&limit=100');
-      if (response.ok) {
-        const data = await response.json();
-        setQuestionReports(data.reports || []);
+      if (!response.ok) {
+        throw new Error(`Reports request failed with ${response.status}`);
       }
+      const data = await response.json();
+      if (requestId !== reportsRequest.current) return undefined;
+      const reports: QuestionReportInfo[] = data.reports || [];
+      setQuestionReports(reports);
+      const remaining = typeof data.total === 'number' ? data.total : reports.length;
+      setOpenReportTotal(remaining);
+      return remaining;
     } catch (error) {
       console.error('Failed to load question reports:', error);
+      if (requestId !== reportsRequest.current) return undefined;
+      // A failed read must never look like an empty queue, nor keep showing
+      // a list that may be out of date
+      setQuestionReports([]);
+      setOpenReportTotal(0);
+      setReportsError('Could not load question reports. Retry, or sign in again if your session expired.');
+      return null;
+    } finally {
+      if (requestId === reportsRequest.current) setReportsLoading(false);
     }
-    setReportsLoading(false);
+  };
+
+  const retryQuestionReports = async () => {
+    const remaining = await loadQuestionReports();
+    if (typeof remaining === 'number') setQueueNotice(describeOpenReports(remaining));
   };
 
   const resolveReport = async (id: string) => {
     if (resolvingReportId) return;
+    const sessionAtRequest = adminSession.current;
     setResolvingReportId(id);
     try {
       const response = await fetch('/api/admin/question-reports', {
@@ -346,9 +400,17 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id }),
       });
-      if (response.ok) {
-        setQuestionReports((reports) => reports.filter((report) => report.id !== id));
-      } else {
+      if (response.ok && sessionAtRequest === adminSession.current) {
+        // Reload instead of filtering locally: the list holds only the newest
+        // reports, so this is what brings the next ones into view
+        const remaining = await loadQuestionReports({ quiet: true });
+        if (remaining === null) {
+          setQueueNotice('Report resolved, but the queue could not be reloaded.');
+        } else if (remaining !== undefined) {
+          setQueueNotice(`Report resolved. ${describeOpenReports(remaining)}`);
+        }
+        // undefined: a newer load superseded this one and speaks for itself
+      } else if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         window.alert(data.error || 'Could not resolve the report');
       }
@@ -446,6 +508,17 @@ export default function AdminPage() {
     setTopicStats([]);
     setUsers([]);
     setRecentApiCalls([]);
+    // Reports belong to the admin session that loaded them
+    reportsRequest.current += 1;
+    adminSession.current += 1;
+    setQuestionReports([]);
+    setOpenReportTotal(0);
+    setReportsError(null);
+    setReportsLoading(false);
+    setResolvingReportId(null);
+    setQueueNotice(null);
+    // The next admin starts from the overview, which loads its own data
+    setActiveTab('overview');
   };
 
   const loadAllData = async () => {
@@ -1334,16 +1407,40 @@ export default function AdminPage() {
               </CardTitle>
               <CardDescription>
                 Problems students reported on the results screen. Each report keeps a copy of
-                the question, so it stays readable after the test is edited or deleted.
+                the question with its choices and answer key, so it can still be checked
+                after the test is edited or deleted.
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {queueNotice && (
+                <p
+                  ref={queueNoticeRef}
+                  tabIndex={-1}
+                  role="status"
+                  className="mb-3 text-sm text-gray-700"
+                >
+                  {queueNotice}
+                </p>
+              )}
               {reportsLoading ? (
                 <p className="text-gray-500 text-center py-4">Loading…</p>
+              ) : reportsError ? (
+                <div className="py-4 text-center">
+                  <p className="text-sm text-red-700" role="alert">{reportsError}</p>
+                  <Button onClick={retryQuestionReports} variant="outline" size="sm" className="mt-3">
+                    Retry
+                  </Button>
+                </div>
               ) : questionReports.length === 0 ? (
                 <p className="text-gray-500 text-center py-4">No open reports</p>
               ) : (
                 <div className="space-y-4">
+                  {openReportTotal > questionReports.length && (
+                    <p className="text-xs text-gray-500">
+                      Showing the newest {questionReports.length} of {openReportTotal} open reports.
+                      Resolving one brings the next into view.
+                    </p>
+                  )}
                   {questionReports.map((report) => (
                     <div key={report.id} className="border-b pb-4">
                       <div className="flex items-start justify-between gap-4">
@@ -1351,11 +1448,25 @@ export default function AdminPage() {
                           <p className="text-sm font-medium text-gray-900">
                             {report.questionText || '(question no longer exists)'}
                           </p>
+                          {report.options && report.options.length > 0 && (
+                            <ul className="mt-1 space-y-0.5 pl-5 text-sm text-gray-700">
+                              {report.options.map((option, index) => (
+                                <li key={index}>
+                                  <span className="font-medium">{String.fromCharCode(65 + index)}.</span> {option}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {report.correctAnswer && (
+                            <p className="mt-1 text-xs text-gray-600">
+                              Answer key: <span className="font-medium text-gray-900">{report.correctAnswer}</span>
+                            </p>
+                          )}
                           <p className="mt-1 text-xs text-gray-500">
                             <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-700">
-                              {REPORT_REASON_LABELS[report.reason] || report.reason}
+                              {QUESTION_REPORT_REASON_BADGES[report.reason] ?? report.reason}
                             </span>
-                            {' · '}{report.testTitle || 'Untitled test'}
+                            {' · '}{report.testTitle || '(unknown test)'}
                             {' · '}{timeAgo(report.createdAt)}
                           </p>
                           {report.comment && (
@@ -1369,6 +1480,7 @@ export default function AdminPage() {
                           disabled={resolvingReportId !== null}
                           variant="outline"
                           size="sm"
+                          aria-label={`Resolve report ${report.id.slice(-6)} from ${timeAgo(report.createdAt)} on ${report.testTitle || 'a deleted test'}: ${(report.questionText || 'deleted question').slice(0, 60)}`}
                         >
                           {resolvingReportId === report.id ? 'Resolving…' : 'Resolve'}
                         </Button>

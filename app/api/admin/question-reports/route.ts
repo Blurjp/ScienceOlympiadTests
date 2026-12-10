@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getQuestionReports, resolveQuestionReport } from '@/lib/database';
+import {
+  countOpenQuestionReports,
+  getQuestionReports,
+  resolveQuestionReport,
+} from '@/lib/database';
 import { verifyAdmin } from '@/app/api/admin/_lib/verify-admin';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +24,10 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '50', 10) || 50));
 
     const reports = await getQuestionReports(limit, status);
-    return NextResponse.json({ reports });
+    // The queue is newest-first and bounded, so the total is what tells the
+    // UI that more open reports exist than it is showing
+    const total = status === 'open' ? await countOpenQuestionReports() : undefined;
+    return NextResponse.json({ reports, total });
   } catch (error) {
     console.error('Error fetching question reports:', error);
     return NextResponse.json({ error: 'Failed to fetch question reports' }, { status: 500 });
@@ -32,8 +39,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  let body: { id?: unknown };
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+  }
+
+  try {
     const id = body?.id;
     if (typeof id !== 'string' || !id) {
       return NextResponse.json({ error: 'Report id is required' }, { status: 400 });

@@ -28,6 +28,8 @@ interface ResultsScreenProps {
   userId?: string;
   onRetakeTest: () => void;
   onBackToHome: () => void;
+  /** Called once the attempt is stored, so the library can refresh what it derives from history. */
+  onResultSaved?: () => void;
 }
 
 export function ResultsScreen({
@@ -37,6 +39,7 @@ export function ResultsScreen({
   userId,
   onRetakeTest,
   onBackToHome,
+  onResultSaved,
 }: ResultsScreenProps) {
   const { score, correctAnswers, totalPoints } = calculateScore(
     userAnswers,
@@ -73,6 +76,7 @@ export function ResultsScreen({
           }),
         });
         if (!response.ok) setSaveFailed(true);
+        else onResultSaved?.();
       } catch (error) {
         console.error('Error saving test result:', error);
         setSaveFailed(true);
@@ -80,7 +84,7 @@ export function ResultsScreen({
     };
 
     saveResult();
-  }, [test.id, test.title, userId, score, totalPoints, percentage, correctAnswers, timeSpent, gradedQuestions, userAnswers]);
+  }, [test.id, test.title, userId, score, totalPoints, percentage, correctAnswers, timeSpent, gradedQuestions, userAnswers, onResultSaved]);
 
   const passingGrade = 70;
   const passed = percentage >= passingGrade;
@@ -242,7 +246,7 @@ export function ResultsScreen({
                   />
                   <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                     {/* Any question can be reported, including one with no key */}
-                    <ReportQuestionButton testId={test.id} questionId={question.id} />
+                    <ReportQuestionButton questionId={question.id} />
                     {questionAnswerKey(question) && (
                       <ExplainAnswerButton
                         question={question}

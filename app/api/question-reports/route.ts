@@ -1,22 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { saveQuestionReport } from '@/lib/database';
 import {
+  MAX_QUESTION_REPORT_COMMENT_LENGTH,
   QUESTION_REPORT_REASONS,
-  saveQuestionReport,
   type QuestionReportReason,
-} from '@/lib/database';
+} from '@/lib/question-reports';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
-const MAX_COMMENT_LENGTH = 1000;
-
 /**
  * POST /api/question-reports
- * body: { testId, questionId, reason: 'wrong-answer' | 'unclear' | 'typo' | 'other', comment? }
+ * body: { questionId, reason: 'wrong-answer' | 'unclear' | 'typo' | 'other', comment? }
  *
  * Signed-in only (one open report per user and question), so a double
- * submission cannot flood the review queue.
+ * submission cannot flood the review queue. Only a stored question from a
+ * test the user may see can be reported, and it is attributed to the test
+ * that holds it; nothing about the test is taken from the request.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -32,14 +33,19 @@ export async function POST(request: NextRequest) {
     const rateLimit = checkRateLimit('question-report', userId, 10, 60 * 60 * 1000);
     if (!rateLimit.allowed) return rateLimitResponse(rateLimit.resetAt);
 
-    const body = await request.json();
-    const { testId, questionId, reason, comment } = body ?? {};
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    const { questionId, reason, comment } = (body ?? {}) as Record<string, unknown>;
 
     const isId = (value: unknown): value is string =>
       typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
-    if (!isId(testId) || !isId(questionId)) {
+    if (!isId(questionId)) {
       return NextResponse.json(
-        { error: 'testId and questionId are required' },
+        { error: 'questionId is required' },
         { status: 400 }
       );
     }
@@ -49,20 +55,27 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    if (comment !== undefined && (typeof comment !== 'string' || comment.length > MAX_COMMENT_LENGTH)) {
+    if (comment !== undefined && (typeof comment !== 'string' || comment.length > MAX_QUESTION_REPORT_COMMENT_LENGTH)) {
       return NextResponse.json(
-        { error: `comment must be text of at most ${MAX_COMMENT_LENGTH} characters` },
+        { error: `comment must be text of at most ${MAX_QUESTION_REPORT_COMMENT_LENGTH} characters` },
         { status: 400 }
       );
     }
+    const commentText = typeof comment === 'string' ? comment : undefined;
 
     const result = await saveQuestionReport({
-      testId,
       questionId,
       userId,
       reason: reason as QuestionReportReason,
-      comment,
+      comment: commentText,
     });
+
+    if (!result) {
+      return NextResponse.json(
+        { error: 'This question cannot be reported: it was not saved, or its test is not available to you' },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({ success: true, duplicate: result.duplicate });
   } catch (error) {
