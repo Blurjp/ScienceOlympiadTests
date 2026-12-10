@@ -83,7 +83,7 @@ export default async function ProfilePage() {
             <CardDescription>Track your progress and achievements</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="text-center p-4 bg-blue-50 rounded-lg">
                 <div className="text-2xl font-bold text-blue-600">{stats.testsCompleted}</div>
                 <div className="text-sm text-gray-600">Tests Completed</div>
@@ -96,6 +96,15 @@ export default async function ProfilePage() {
                 <div className="text-2xl font-bold text-purple-600">{stats.testsCreated}</div>
                 <div className="text-sm text-gray-600">Tests Created</div>
               </div>
+              {stats.streak && (
+                <div className="text-center p-4 bg-orange-50 rounded-lg">
+                  <div className="text-2xl font-bold text-orange-600">{stats.streak.current}</div>
+                  <div className="text-sm text-gray-600">Day Streak</div>
+                  <div className="text-xs text-gray-500 mt-1">
+                    Best {stats.streak.longest} · {stats.streak.activeDays} active days
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

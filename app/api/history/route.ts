@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { getUserTestResults, getTestSummaries } from '@/lib/database';
+import { computeStreaks } from '@/lib/streaks';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,7 +45,11 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({ results: resultsWithTests });
+    return NextResponse.json({
+      results: resultsWithTests,
+      // Consecutive-day practice streak over every attempt, filters aside
+      streak: computeStreaks(results.map((result) => result.completedAt)),
+    });
   } catch (error) {
     console.error('Error fetching history:', error);
     return NextResponse.json(

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ExportPdfButton } from './export-pdf-button';
 import { ExplainAnswerButton } from './explain-answer-button';
+import { ReportQuestionButton } from './report-question-button';
 
 interface ResultsScreenProps {
   test: Test;
@@ -239,12 +240,16 @@ export function ResultsScreen({
                     showResults={true}
                     isCorrect={isCorrect}
                   />
-                  {questionAnswerKey(question) && <div className="mt-2 flex justify-end">
-                    <ExplainAnswerButton
-                      question={question}
-                      userAnswer={userAnswer?.answer || ''}
-                    />
-                  </div>}
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                    {/* Any question can be reported, including one with no key */}
+                    <ReportQuestionButton testId={test.id} questionId={question.id} />
+                    {questionAnswerKey(question) && (
+                      <ExplainAnswerButton
+                        question={question}
+                        userAnswer={userAnswer?.answer || ''}
+                      />
+                    )}
+                  </div>
                 </div>
               );
             })}

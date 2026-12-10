@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Test, TestSummary, UserAnswer, ViewType } from '@/lib/types';
@@ -11,6 +11,7 @@ import { ShareTestButton } from '@/components/scioly/share-test-button';
 import { ProFeatureModal } from '@/components/subscription/pro-feature-modal';
 import { getActivePromotion, type ActivePromotion } from '@/lib/promotion';
 import { SEASON_2027_DIVISIONS } from '@/lib/divisions';
+import { computeStreaks } from '@/lib/streaks';
 import {
   loadGeneratorPrefs,
   saveGeneratorPrefs,
@@ -42,6 +43,7 @@ import {
   Loader2,
   MapPin,
   History,
+  Flame,
   FileText,
   AlertCircle,
   Eye,
@@ -454,6 +456,12 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
   const getLatestResultForTest = (testId: string): TestResultWithTest | undefined => {
     return testHistory.find(r => r.testId === testId);
   };
+
+  // Shown in the library toolbar; the same rule as the history page's card
+  const streak = useMemo(
+    () => computeStreaks(testHistory.map((result) => result.completedAt)),
+    [testHistory]
+  );
 
   // Starting a test: listings carry only summaries, so fetch the full test
   // (with questions) on demand unless we already have it (e.g. a freshly
@@ -1323,6 +1331,15 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
             </div>
             {session?.user && (
               <>
+                {streak.current > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1.5 text-sm font-medium text-orange-700 shrink-0"
+                    title={`Best streak: ${streak.longest} days · ${streak.activeDays} active days`}
+                  >
+                    <Flame className="h-4 w-4" />
+                    {streak.current}-day streak
+                  </span>
+                )}
                 <Button
                   variant="outline"
                   size="sm"

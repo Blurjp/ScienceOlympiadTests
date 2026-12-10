@@ -16,10 +16,12 @@ import {
   Calendar,
   Search,
   X,
+  Flame,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
 import { ExportPdfButton } from '@/components/scioly/export-pdf-button';
+import type { StreakStats } from '@/lib/streaks';
 
 interface TestResultWithTest {
   id: string;
@@ -45,6 +47,8 @@ export default function HistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopic, setSelectedTopic] = useState('all');
+  // Consecutive-day practice streak, computed by the history API
+  const [streak, setStreak] = useState<StreakStats | null>(null);
 
   const loadHistory = async () => {
     setIsLoading(true);
@@ -59,6 +63,7 @@ export default function HistoryPage() {
       }
 
       setResults(data.results || []);
+      setStreak(data.streak ?? null);
     } catch (err) {
       console.error('Error loading history:', err);
       setError('Network error - please try again');
@@ -177,7 +182,7 @@ export default function HistoryPage() {
 
         {/* Stats Summary */}
         {results.length > 0 && (
-          <div className="mb-8 grid gap-4 sm:grid-cols-3">
+          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardContent className="flex items-center gap-4 p-6">
                 <div className="rounded-full bg-blue-100 p-3">
@@ -229,6 +234,23 @@ export default function HistoryPage() {
                 </div>
               </CardContent>
             </Card>
+
+            {streak && (
+              <Card>
+                <CardContent className="flex items-center gap-4 p-6">
+                  <div className="rounded-full bg-orange-100 p-3">
+                    <Flame className="h-6 w-6 text-orange-600" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{streak.current}</p>
+                    <p className="text-sm text-gray-600">Day Streak</p>
+                    <p className="text-xs text-gray-500">
+                      Best {streak.longest} · {streak.activeDays} active days
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
 

@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { Test, Question, TestSummary, UserAnswer } from './types';
 import { normalizeTopic } from './topic-utils';
 import { mapDifficultyForDatabase } from './difficulty';
+import { computeStreaks, type StreakStats } from './streaks';
 
 let db: Client | null = null;
 let initialized = false;
@@ -1451,19 +1452,25 @@ export async function getUserStats(userId: string): Promise<{
   testsCompleted: number;
   averageScore: number;
   testsCreated: number;
+  streak: StreakStats;
 }> {
   const database = await getDatabase();
 
-  const resultsStats = await database.execute({
-    sql: `SELECT COUNT(*) as count, AVG(percentage) as avg_score
-      FROM test_results WHERE user_id = ?`,
-    args: [userId]
-  });
-
-  const testsCreated = await database.execute({
-    sql: `SELECT COUNT(*) as count FROM tests WHERE user_id = ?`,
-    args: [userId]
-  });
+  const [resultsStats, testsCreated, attemptDays] = await Promise.all([
+    database.execute({
+      sql: `SELECT COUNT(*) as count, AVG(percentage) as avg_score
+        FROM test_results WHERE user_id = ?`,
+      args: [userId]
+    }),
+    database.execute({
+      sql: `SELECT COUNT(*) as count FROM tests WHERE user_id = ?`,
+      args: [userId]
+    }),
+    database.execute({
+      sql: `SELECT completed_at FROM test_results WHERE user_id = ?`,
+      args: [userId]
+    }),
+  ]);
 
   const stats = resultsStats.rows[0] as any;
   const created = testsCreated.rows[0] as any;
@@ -1472,6 +1479,7 @@ export async function getUserStats(userId: string): Promise<{
     testsCompleted: stats?.count || 0,
     averageScore: Math.round(stats?.avg_score || 0),
     testsCreated: created?.count || 0,
+    streak: computeStreaks((attemptDays.rows as any[]).map((row) => row.completed_at)),
   };
 }
 
@@ -3034,4 +3042,187 @@ export async function getRecentFeedback(limit: number = 100): Promise<FeedbackRe
     context: r.context,
     createdAt: r.created_at,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Question reports: "this question is wrong" from the results screen
+// ---------------------------------------------------------------------------
+
+export type QuestionReportReason = 'wrong-answer' | 'unclear' | 'typo' | 'other';
+
+export const QUESTION_REPORT_REASONS: readonly QuestionReportReason[] = [
+  'wrong-answer',
+  'unclear',
+  'typo',
+  'other',
+];
+
+let questionReportTablesInit: Promise<void> | null = null;
+
+export function initializeQuestionReportTables(): Promise<void> {
+  if (!questionReportTablesInit) {
+    questionReportTablesInit = doInitializeQuestionReportTables();
+    questionReportTablesInit.catch(() => {
+      questionReportTablesInit = null;
+    });
+  }
+  return questionReportTablesInit;
+}
+
+async function doInitializeQuestionReportTables() {
+  const database = getClient();
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS question_reports (
+      id TEXT PRIMARY KEY,
+      test_id TEXT NOT NULL,
+      question_id TEXT NOT NULL,
+      user_id TEXT,
+      reason TEXT NOT NULL,
+      comment TEXT,
+      -- Snapshots keep a report readable after its test is edited or deleted
+      question_text TEXT,
+      test_title TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      resolved_at DATETIME
+    )
+  `);
+  await database.execute(
+    `CREATE INDEX IF NOT EXISTS idx_question_reports_status ON question_reports(status, created_at DESC)`
+  );
+  await database.execute(
+    `CREATE INDEX IF NOT EXISTS idx_question_reports_question ON question_reports(question_id)`
+  );
+}
+
+export interface QuestionReportInput {
+  testId: string;
+  questionId: string;
+  userId?: string;
+  reason: QuestionReportReason;
+  comment?: string;
+}
+
+/**
+ * Save a report. A user has at most one open report per question: a repeat
+ * is a no-op that reports `duplicate`, so a button pressed twice cannot
+ * flood the review queue.
+ */
+export async function saveQuestionReport(
+  input: QuestionReportInput
+): Promise<{ id: string; duplicate: boolean }> {
+  await initializeQuestionReportTables();
+  const database = await getDatabase();
+
+  if (input.userId) {
+    const existing = await database.execute({
+      sql: `SELECT id FROM question_reports
+            WHERE question_id = ? AND user_id = ? AND status = 'open'`,
+      args: [input.questionId, input.userId],
+    });
+    if (existing.rows.length > 0) {
+      return { id: (existing.rows[0] as any).id as string, duplicate: true };
+    }
+  }
+
+  const [questionRow, testRow] = await Promise.all([
+    database.execute({
+      sql: 'SELECT question FROM questions WHERE id = ?',
+      args: [input.questionId],
+    }),
+    database.execute({
+      sql: 'SELECT title FROM tests WHERE id = ?',
+      args: [input.testId],
+    }),
+  ]);
+
+  const id = `report-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`;
+  await database.execute({
+    sql: `INSERT INTO question_reports
+            (id, test_id, question_id, user_id, reason, comment, question_text, test_title)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      id,
+      input.testId,
+      input.questionId,
+      input.userId ?? null,
+      input.reason,
+      input.comment?.trim() || null,
+      ((questionRow.rows[0] as any)?.question as string | undefined) ?? null,
+      ((testRow.rows[0] as any)?.title as string | undefined) ?? null,
+    ],
+  });
+  return { id, duplicate: false };
+}
+
+export type QuestionReportStatus = 'open' | 'resolved';
+
+export interface QuestionReport {
+  id: string;
+  testId: string;
+  questionId: string;
+  userId: string | null;
+  reason: QuestionReportReason;
+  comment: string | null;
+  questionText: string | null;
+  testTitle: string | null;
+  status: QuestionReportStatus;
+  createdAt: string | null;
+  resolvedAt: string | null;
+}
+
+function mapQuestionReport(row: any): QuestionReport {
+  return {
+    id: row.id,
+    testId: row.test_id,
+    questionId: row.question_id,
+    userId: row.user_id ?? null,
+    comment: row.comment ?? null,
+    questionText: row.question_text ?? null,
+    testTitle: row.test_title ?? null,
+    createdAt: row.created_at ?? null,
+    resolvedAt: row.resolved_at ?? null,
+    status: row.status === 'resolved' ? 'resolved' : 'open',
+    // Only known reasons are ever stored; anything else reads as "other"
+    reason: QUESTION_REPORT_REASONS.includes(row.reason) ? row.reason : 'other',
+  };
+}
+
+/** Newest first. `status: 'all'` returns resolved reports too. */
+export async function getQuestionReports(
+  limit = 50,
+  status: QuestionReportStatus | 'all' = 'open'
+): Promise<QuestionReport[]> {
+  await initializeQuestionReportTables();
+  const database = await getDatabase();
+  const capped = clampInt(limit, 50, 1, 200);
+  const result = await database.execute({
+    sql: `SELECT * FROM question_reports
+          ${status === 'all' ? '' : 'WHERE status = ?'}
+          ORDER BY created_at DESC
+          LIMIT ${capped}`,
+    args: status === 'all' ? [] : [status],
+  });
+  return (result.rows as any[]).map(mapQuestionReport);
+}
+
+export async function resolveQuestionReport(id: string): Promise<boolean> {
+  await initializeQuestionReportTables();
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: `UPDATE question_reports
+          SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND status = 'open'`,
+    args: [id],
+  });
+  return (result.rowsAffected ?? 0) > 0;
+}
+
+export async function countOpenQuestionReports(): Promise<number> {
+  await initializeQuestionReportTables();
+  const database = await getDatabase();
+  const result = await database.execute(
+    "SELECT COUNT(*) AS count FROM question_reports WHERE status = 'open'"
+  );
+  return Number((result.rows[0] as any)?.count) || 0;
 }

@@ -23,6 +23,7 @@ import {
   Send,
   Eye,
   X,
+  Flag,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -80,7 +81,26 @@ interface RecentApiCall {
   createdAt: string;
 }
 
-type Tab = 'overview' | 'users' | 'activity' | 'tests' | 'winback';
+type Tab = 'overview' | 'users' | 'activity' | 'tests' | 'winback' | 'reports';
+
+/** A "this question is wrong" report from the results screen. */
+interface QuestionReportInfo {
+  id: string;
+  testId: string;
+  questionId: string;
+  reason: string;
+  comment: string | null;
+  questionText: string | null;
+  testTitle: string | null;
+  createdAt: string | null;
+}
+
+const REPORT_REASON_LABELS: Record<string, string> = {
+  'wrong-answer': 'Wrong answer key',
+  unclear: 'Unclear question',
+  typo: 'Typo / formatting',
+  other: 'Other',
+};
 
 interface AdminTestSummary {
   id: string;
@@ -226,6 +246,11 @@ export default function AdminPage() {
   const [emailPreview, setEmailPreview] = useState<WinBackEmailPreview | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
 
+  // Question reports ("this question is wrong" from the results screen)
+  const [questionReports, setQuestionReports] = useState<QuestionReportInfo[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [resolvingReportId, setResolvingReportId] = useState<string | null>(null);
+
   // Default to "all selected" when the audience itself changes; refreshing the
   // same audience must keep the admin's cherry-picked selection.
   const audienceSignature = useRef<string | null>(null);
@@ -296,6 +321,41 @@ export default function AdminPage() {
       console.error('Failed to load win-back preview:', error);
     }
     setWinBackLoading(false);
+  };
+
+  const loadQuestionReports = async () => {
+    setReportsLoading(true);
+    try {
+      const response = await fetch('/api/admin/question-reports?status=open&limit=100');
+      if (response.ok) {
+        const data = await response.json();
+        setQuestionReports(data.reports || []);
+      }
+    } catch (error) {
+      console.error('Failed to load question reports:', error);
+    }
+    setReportsLoading(false);
+  };
+
+  const resolveReport = async (id: string) => {
+    if (resolvingReportId) return;
+    setResolvingReportId(id);
+    try {
+      const response = await fetch('/api/admin/question-reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (response.ok) {
+        setQuestionReports((reports) => reports.filter((report) => report.id !== id));
+      } else {
+        const data = await response.json().catch(() => ({}));
+        window.alert(data.error || 'Could not resolve the report');
+      }
+    } catch {
+      window.alert('Could not resolve the report');
+    }
+    setResolvingReportId(null);
   };
 
   const sendWinBackEmails = async (dryRun: boolean) => {
@@ -579,6 +639,7 @@ export default function AdminPage() {
             ['users', 'Users'],
             ['activity', 'Activity'],
             ['tests', 'SEO Tests'],
+            ['reports', 'Reports'],
             ['winback', 'Win-Back'],
           ] as [Tab, string][]).map(([tab, label]) => (
             <button
@@ -586,6 +647,8 @@ export default function AdminPage() {
               onClick={() => {
                 setActiveTab(tab);
                 if (tab === 'tests') loadIndexableTests();
+                // Reports change as students submit them: always reload
+                if (tab === 'reports') loadQuestionReports();
                 if (tab === 'winback' && !winBack) loadWinBackPreview();
               }}
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
@@ -1260,6 +1323,62 @@ export default function AdminPage() {
               </CardContent>
             </Card>
           </>
+        )}
+
+        {activeTab === 'reports' && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Flag className="h-5 w-5" />
+                Question Reports
+              </CardTitle>
+              <CardDescription>
+                Problems students reported on the results screen. Each report keeps a copy of
+                the question, so it stays readable after the test is edited or deleted.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {reportsLoading ? (
+                <p className="text-gray-500 text-center py-4">Loading…</p>
+              ) : questionReports.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">No open reports</p>
+              ) : (
+                <div className="space-y-4">
+                  {questionReports.map((report) => (
+                    <div key={report.id} className="border-b pb-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-gray-900">
+                            {report.questionText || '(question no longer exists)'}
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-700">
+                              {REPORT_REASON_LABELS[report.reason] || report.reason}
+                            </span>
+                            {' · '}{report.testTitle || 'Untitled test'}
+                            {' · '}{timeAgo(report.createdAt)}
+                          </p>
+                          {report.comment && (
+                            <p className="mt-2 rounded-md bg-gray-50 p-2 text-sm text-gray-700">
+                              {report.comment}
+                            </p>
+                          )}
+                        </div>
+                        <Button
+                          onClick={() => resolveReport(report.id)}
+                          disabled={resolvingReportId !== null}
+                          variant="outline"
+                          size="sm"
+                        >
+                          {resolvingReportId === report.id ? 'Resolving…' : 'Resolve'}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>

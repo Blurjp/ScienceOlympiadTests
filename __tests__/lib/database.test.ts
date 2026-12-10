@@ -24,6 +24,8 @@ import {
   updateUserSubscription,
   deleteTest,
   resultsTableCascadesOnTestDelete,
+  initializeQuestionReportTables,
+  saveQuestionReport,
 } from '@/lib/database';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
@@ -266,5 +268,47 @@ describe('resultsTableCascadesOnTestDelete', () => {
     expect(resultsTableCascadesOnTestDelete(original)).toBe(true);
     expect(resultsTableCascadesOnTestDelete(current)).toBe(false);
     expect(resultsTableCascadesOnTestDelete(null)).toBe(false);
+  });
+});
+
+describe('saveQuestionReport', () => {
+  test('does not open a second report for the same user and question', async () => {
+    // Create the table first so the lookup below is the next executed query
+    await initializeQuestionReportTables();
+    const execute = getMockClient().execute;
+    execute.mockClear();
+    execute.mockResolvedValue({ rows: [] });
+    execute.mockResolvedValueOnce({ rows: [{ id: 'report-1' }] });
+
+    await expect(
+      saveQuestionReport({ testId: 'test-1', questionId: 'q-1', userId: 'user-1', reason: 'typo' })
+    ).resolves.toEqual({ id: 'report-1', duplicate: true });
+
+    // Nothing was inserted after the duplicate was found
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  test('stores a new report with snapshots of the question and the test', async () => {
+    await initializeQuestionReportTables();
+    const execute = getMockClient().execute;
+    execute.mockClear();
+    execute.mockResolvedValueOnce({ rows: [] });                       // no earlier report
+    execute.mockResolvedValueOnce({ rows: [{ question: 'Which organ pumps blood?' }] });
+    execute.mockResolvedValueOnce({ rows: [{ title: 'Anatomy Test' }] });
+    execute.mockResolvedValue({ rows: [] });                            // the INSERT
+
+    const result = await saveQuestionReport({
+      testId: 'test-1', questionId: 'q-1', userId: 'user-1',
+      reason: 'wrong-answer', comment: '  The key should be B  ',
+    });
+
+    expect(result.duplicate).toBe(false);
+    expect(execute).toHaveBeenCalledTimes(4);
+    const insert = execute.mock.calls[3][0];
+    expect(insert.sql).toContain('INSERT INTO question_reports');
+    // userId, reason, trimmed comment, then the two snapshots
+    expect(insert.args.slice(3)).toEqual([
+      'user-1', 'wrong-answer', 'The key should be B', 'Which organ pumps blood?', 'Anatomy Test',
+    ]);
   });
 });
