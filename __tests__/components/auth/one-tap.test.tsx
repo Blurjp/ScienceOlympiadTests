@@ -66,7 +66,10 @@ describe('OneTap Component', () => {
     expect(document.querySelector(`script[src="${GSI_SRC}"]`)).toBeNull();
   });
 
-  test('loads GSI, initializes with auto_select, and prompts when signed out', () => {
+  // A shared device must never sign its next visitor in as the last one, so
+  // the prompt is never silent: the visitor has to click the card that names
+  // the account.
+  test('loads GSI, initializes without auto-select, and prompts when signed out', () => {
     render(<OneTap clientId="test-client-id" />);
     expect(document.querySelector(`script[src="${GSI_SRC}"]`)).not.toBeNull();
 
@@ -74,7 +77,7 @@ describe('OneTap Component', () => {
     loadGsiScript();
 
     expect(api.initialize).toHaveBeenCalledWith(
-      expect.objectContaining({ client_id: 'test-client-id', auto_select: true })
+      expect.objectContaining({ client_id: 'test-client-id', auto_select: false })
     );
     expect(api.prompt).toHaveBeenCalled();
   });

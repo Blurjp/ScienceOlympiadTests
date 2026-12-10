@@ -3,12 +3,19 @@
 // Google One Tap (Google Identity Services).
 //
 // Renders nothing on screen. For signed-out visitors it shows Google's
-// official One Tap prompt; returning users who previously approved it are
-// signed in silently (auto-select) - no "Sign in with Google" click needed.
+// official One Tap prompt: a card naming one Google account, one click to
+// sign in with it. To use another account the visitor closes the card and
+// uses "Sign in with Google", which opens Google's account picker.
+//
+// Auto-select stays off on purpose. With it on, a visitor who is signed in
+// to Google is signed in here silently, as whoever used this browser last:
+// on a device students share, the next one to open the site would practise
+// under the previous one's account. A click on a card that shows the
+// account is the smallest safe step.
 //
 // The GSI script is loaded even while signed in so that the sign-out flows
-// can call disableAutoSelect() (a Google policy requirement: after an
-// explicit sign-out, users must interact once before auto-select resumes).
+// can call disableAutoSelect() (which Google requires after an explicit
+// sign-out whenever auto-select is in use, and is harmless otherwise).
 
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -63,7 +70,8 @@ export function OneTap({ clientId }: { clientId?: string }) {
 
       api.initialize({
         client_id: clientId,
-        auto_select: true,
+        // Never silent: see the note at the top of this file
+        auto_select: false,
         cancel_on_tap_outside: false,
         callback: async (response) => {
           try {

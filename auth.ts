@@ -29,9 +29,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
     // Google One Tap (Identity Services): returning users can sign in from an
-    // on-page Google prompt - or silently via auto-select - without the full
-    // OAuth redirect flow. The prompt returns a signed Google ID token which
-    // we verify below before creating a session.
+    // on-page Google prompt that names the account it will use, without the
+    // full OAuth redirect flow. The prompt returns a signed Google ID token
+    // which we verify below before creating a session.
     Credentials({
       id: "google-one-tap",
       name: "Google One Tap",
