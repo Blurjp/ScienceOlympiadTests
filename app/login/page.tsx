@@ -16,7 +16,10 @@ export default function LoginPage() {
       const requested = new URLSearchParams(window.location.search).get("callbackUrl")
       const callbackUrl =
         requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : "/"
-      await signIn("google", { callbackUrl })
+      // Ask Google for its account picker instead of silently reusing
+      // whichever Google account is signed in to this browser. Students share
+      // devices, so "Sign in" has to mean "choose who".
+      await signIn("google", { callbackUrl }, { prompt: "select_account" })
     } catch (error) {
       console.error("Error signing in:", error)
       setIsLoading(false)
