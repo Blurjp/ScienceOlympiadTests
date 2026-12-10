@@ -19,6 +19,8 @@
 .DS_Store
 *.pem
 .claude/
+# Agent tooling. Never commit: it holds pulled env files with live credentials.
+.openclaw/
 
 # debug
 npm-debug.log*
