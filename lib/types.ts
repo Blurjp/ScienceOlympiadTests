@@ -54,6 +54,8 @@ export interface TestSummary {
   updatedAt?: string;
   /** Search-indexing flag for per-test pages (admin toggle only). */
   indexable?: boolean;
+  /** Whether the test is in the public library. Sharing is for private tests. */
+  isPublic?: boolean;
 }
 
 export interface UserAnswer {

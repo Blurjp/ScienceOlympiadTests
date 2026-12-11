@@ -30,6 +30,7 @@ import {
   resolveQuestionReport,
   countOpenQuestionReports,
   getUserStats,
+  getTestSummariesByIds,
 } from '@/lib/database';
 
 const mockCreateClient = createClient as jest.MockedFunction<typeof createClient>;
@@ -542,5 +543,27 @@ describe('getUserStats streak', () => {
 
     expect(stats).toMatchObject({ testsCompleted: 3, averageScore: 80, testsCreated: 5 });
     expect(stats.streak).toEqual({ current: 2, longest: 2, activeDays: 2 });
+  });
+});
+
+describe('getTestSummariesByIds', () => {
+  test('says which tests are public, which is what decides whether sharing is offered', async () => {
+    const execute = getMockClient().execute;
+    execute.mockClear();
+    execute.mockResolvedValueOnce({
+      rows: [
+        { id: 'public-1', year: 2026, title: 'P', topic: 'A', difficulty: 'Easy', total_time: 60, total_points: 5, is_public: 1, question_count: 5 },
+        { id: 'private-1', year: 2026, title: 'Q', topic: 'A', difficulty: 'Easy', total_time: 60, total_points: 5, is_public: 0, question_count: 5 },
+      ],
+    });
+
+    const summaries = await getTestSummariesByIds(['public-1', 'private-1']);
+
+    expect(summaries.map((summary) => [summary.id, summary.isPublic])).toEqual([
+      ['public-1', true],
+      ['private-1', false],
+    ]);
+    // Read from the row itself, alongside the rest of the listing
+    expect(execute.mock.calls[0][0].sql).toContain('tests.*');
   });
 });

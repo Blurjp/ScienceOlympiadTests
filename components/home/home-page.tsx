@@ -1597,7 +1597,12 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                       )}
                       {test.userId && test.userId === session?.user?.id && (
                         <>
-                          <ShareTestButton testId={test.id} disabled={startingTestId !== null} />
+                          {/* A share link opens one private test by link. A public test is
+                              already open to everyone, so revoking a link could not keep the
+                              promise the confirmation makes. */}
+                          {test.isPublic !== true && (
+                            <ShareTestButton testId={test.id} disabled={startingTestId !== null} />
+                          )}
                           <ExportPdfButton
                             testId={test.id}
                             label="PDF"

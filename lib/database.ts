@@ -714,6 +714,7 @@ async function loadTestSummaries(
     questionCount: test.question_count ?? 0,
     updatedAt: test.updated_at ?? undefined,
     indexable: Boolean(test.indexable),
+    isPublic: Boolean(test.is_public),
   }));
 }
 
