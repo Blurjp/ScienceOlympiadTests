@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Test, UserAnswer, TestResult } from '@/lib/types';
 import { QuestionDisplay } from './question-display';
 import { Button } from '@/components/ui/button';
@@ -131,6 +132,14 @@ export function ResultsScreen({
           <h1 className="text-3xl font-bold text-gray-900">Test Results</h1>
           <p className="mt-2 text-gray-600">{test.title}</p>
           {saveFailed && <p role="status">This attempt could not be saved to your history.</p>}
+          {/* A visitor's attempt is stored without an account, so no history
+              will ever show it: say so instead of leaving them to look for it */}
+          {!userId && (
+            <p role="status" className="mt-2 text-sm text-gray-600">
+              <Link href="/login" className="text-blue-600 hover:underline">Sign in</Link> to save your
+              results and build a streak.
+            </p>
+          )}
         </div>
 
         {/* Summary Card */}

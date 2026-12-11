@@ -842,7 +842,9 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
           userId={session?.user?.id}
           onRetakeTest={handleRetakeTest}
           onBackToHome={handleBackToHome}
-          onResultSaved={() => loadHistory({ quiet: true })}
+          // Only an account has a history to refresh; asking for it as a
+          // visitor only produces a 401
+          onResultSaved={session?.user ? () => loadHistory({ quiet: true }) : undefined}
         />
       </>
     );

@@ -13,6 +13,12 @@ import type { Test } from '@/lib/types';
 jest.mock('next-auth/react', () => ({
   useSession: () => ({ data: null, status: 'unauthenticated', update: async () => null }),
 }));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 
 // The reviewed questions and their actions have their own tests; stubs keep
 // this file about the save that happens on mount
@@ -75,6 +81,25 @@ describe('ResultsScreen saving the attempt', () => {
     expect(JSON.parse(init.body)).toMatchObject({
       testId: 'test-1', score: 1, totalPoints: 2, percentage: 50, timeSpent: 95, answers,
     });
+    // Signed in: the attempt is in the account's history, nothing to point out
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  test('tells a signed-out visitor that no history will show the attempt, with a way to sign in', async () => {
+    mockSave(true);
+
+    render(
+      <ResultsScreen
+        test={anatomy}
+        userAnswers={answers}
+        timeSpent={95}
+        onRetakeTest={jest.fn()}
+        onBackToHome={jest.fn()}
+      />
+    );
+
+    expect(await screen.findByRole('status')).toHaveTextContent('to save your results and build a streak.');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 
   test('does not tell the library when the attempt could not be saved', async () => {
