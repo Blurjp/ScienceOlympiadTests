@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Test, UserAnswer } from '@/lib/types';
 import { QuestionDisplay } from './question-display';
 import { Timer } from './timer';
@@ -20,6 +20,11 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
   const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
   const [timeRemaining, setTimeRemaining] = useState(test.totalTime);
   const [isTimerRunning, setIsTimerRunning] = useState(true);
+  const [confirmingSubmit, setConfirmingSubmit] = useState(false);
+  const timerBeforePrompt = useRef(true);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
+  const keepWorkingRef = useRef<HTMLButtonElement>(null);
+  const returnFocusToSubmit = useRef(false);
 
   const currentQuestion = test.questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / test.questions.length) * 100;
@@ -42,24 +47,62 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
     (ua) => ua.questionId === currentQuestion.id
   )?.answer || '';
 
+  const moveToQuestion = (index: number) => {
+    // Leaving the last question answers the prompt with "not yet"
+    if (confirmingSubmit) closePrompt();
+    setCurrentQuestionIndex(index);
+  };
+
   const handleNext = () => {
     if (currentQuestionIndex < test.questions.length - 1) {
-      setCurrentQuestionIndex(currentQuestionIndex + 1);
+      moveToQuestion(currentQuestionIndex + 1);
     }
   };
 
   const handlePrevious = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(currentQuestionIndex - 1);
+      moveToQuestion(currentQuestionIndex - 1);
     }
   };
 
   const handleSubmit = () => {
-    if (confirm('Are you sure you want to submit your test? This action cannot be undone.')) {
-      setIsTimerRunning(false);
-      onSubmit(userAnswers, test.totalTime - timeRemaining);
-    }
+    // Asking must not cost time: the native dialog this replaced froze the
+    // countdown too
+    timerBeforePrompt.current = isTimerRunning;
+    setIsTimerRunning(false);
+    setConfirmingSubmit(true);
   };
+
+  const closePrompt = () => {
+    setConfirmingSubmit(false);
+    setIsTimerRunning(timerBeforePrompt.current);
+  };
+
+  const keepWorking = () => {
+    closePrompt();
+    returnFocusToSubmit.current = true;
+  };
+
+  const confirmSubmit = () => {
+    setConfirmingSubmit(false);
+    setIsTimerRunning(false);
+    onSubmit(userAnswers, test.totalTime - timeRemaining);
+  };
+
+  // The prompt lives in the page rather than in window.confirm(), which blocks
+  // the page and is dismissed silently by browsers and tools that do not
+  // handle it. Focus moves to the safe choice when the prompt opens and back
+  // to "Submit Test" when it closes unanswered.
+  useEffect(() => {
+    if (confirmingSubmit) keepWorkingRef.current?.focus();
+  }, [confirmingSubmit]);
+
+  useEffect(() => {
+    if (!confirmingSubmit && returnFocusToSubmit.current) {
+      returnFocusToSubmit.current = false;
+      submitButtonRef.current?.focus();
+    }
+  }, [confirmingSubmit]);
 
   const handleTimeUp = () => {
     setIsTimerRunning(false);
@@ -121,7 +164,7 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
         </div>
 
         {/* Navigation */}
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <Button
             variant="outline"
             onClick={handlePrevious}
@@ -134,14 +177,17 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
 
           <div className="flex gap-2">
             {currentQuestionIndex === test.questions.length - 1 ? (
-              <Button
-                onClick={handleSubmit}
-                className="gap-2"
-                variant="default"
-              >
-                <CheckCircle className="h-4 w-4" />
-                Submit Test
-              </Button>
+              confirmingSubmit ? null : (
+                <Button
+                  ref={submitButtonRef}
+                  onClick={handleSubmit}
+                  className="gap-2"
+                  variant="default"
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  Submit Test
+                </Button>
+              )
             ) : (
               <Button
                 onClick={handleNext}
@@ -153,6 +199,32 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
             )}
           </div>
         </div>
+
+        {/* Submit confirmation: in the page, next to the button that asked for it */}
+        {confirmingSubmit && (
+          <div
+            role="group"
+            aria-labelledby="submit-test-question"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                keepWorking();
+              }
+            }}
+            className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4"
+          >
+            <p id="submit-test-question" role="alert" className="min-w-[16rem] flex-1 text-sm text-gray-700">
+              Are you sure you want to submit your test? This action cannot be undone.
+            </p>
+            <Button ref={keepWorkingRef} variant="outline" onClick={keepWorking}>
+              Keep working
+            </Button>
+            <Button onClick={confirmSubmit} className="gap-2">
+              <CheckCircle className="h-4 w-4" />
+              Submit test
+            </Button>
+          </div>
+        )}
 
         {/* Question Navigator */}
         <div className="mt-8 rounded-lg border border-gray-200 bg-white p-4">
@@ -167,7 +239,7 @@ export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
               return (
                 <button
                   key={q.id}
-                  onClick={() => setCurrentQuestionIndex(index)}
+                  onClick={() => moveToQuestion(index)}
                   className={`h-10 w-10 rounded-md text-sm font-medium transition-colors ${
                     isCurrent
                       ? 'bg-blue-600 text-white'
