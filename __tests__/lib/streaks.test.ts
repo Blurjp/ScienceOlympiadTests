@@ -1,4 +1,4 @@
-import { computeStreaks } from '@/lib/streaks';
+import { computeStreaks, daysWord } from '@/lib/streaks';
 
 const NOW = new Date('2026-12-10T15:00:00Z');
 /** ISO timestamp `offset` whole days before NOW (same time of day). */
@@ -41,5 +41,13 @@ describe('computeStreaks', () => {
   test('ignores unparseable and empty values', () => {
     expect(computeStreaks([null, undefined, '', 'not a date'], NOW))
       .toEqual({ current: 0, longest: 0, activeDays: 0 });
+  });
+});
+
+describe('daysWord', () => {
+  test('a streak of one is a day, not "1 days"', () => {
+    expect(daysWord(1)).toBe('day');
+    expect(daysWord(0)).toBe('days');
+    expect(daysWord(2)).toBe('days');
   });
 });

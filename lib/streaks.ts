@@ -17,6 +17,11 @@ export interface StreakStats {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SQLITE_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
+/** "day" for one, "days" otherwise: streaks of one are the common case. */
+export function daysWord(count: number): string {
+  return count === 1 ? 'day' : 'days';
+}
+
 function toDay(value: string | Date | null | undefined): number | null {
   let date: Date;
   if (value instanceof Date) {

@@ -21,7 +21,7 @@ import {
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
 import { ExportPdfButton } from '@/components/scioly/export-pdf-button';
-import type { StreakStats } from '@/lib/streaks';
+import { daysWord, type StreakStats } from '@/lib/streaks';
 
 interface TestResultWithTest {
   id: string;
@@ -245,7 +245,7 @@ export default function HistoryPage() {
                     <p className="text-2xl font-bold">{streak.current}</p>
                     <p className="text-sm text-gray-600">Day Streak</p>
                     <p className="text-xs text-gray-500">
-                      Best {streak.longest} · {streak.activeDays} active days
+                      Best {streak.longest} · {streak.activeDays} active {daysWord(streak.activeDays)}
                     </p>
                   </div>
                 </CardContent>

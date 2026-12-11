@@ -4,6 +4,7 @@ import type { Metadata } from "next"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { User, Mail, Calendar } from "lucide-react"
 import { getUserById, getUserStats } from "@/lib/database"
+import { daysWord } from "@/lib/streaks"
 import { SignOutButton } from "@/components/auth/sign-out-button"
 import { SubscriptionSection } from "@/components/subscription/subscription-section"
 
@@ -101,7 +102,7 @@ export default async function ProfilePage() {
                   <div className="text-2xl font-bold text-orange-600">{stats.streak.current}</div>
                   <div className="text-sm text-gray-600">Day Streak</div>
                   <div className="text-xs text-gray-500 mt-1">
-                    Best {stats.streak.longest} · {stats.streak.activeDays} active days
+                    Best {stats.streak.longest} · {stats.streak.activeDays} active {daysWord(stats.streak.activeDays)}
                   </div>
                 </div>
               )}
