@@ -11,16 +11,23 @@ jest.mock('@/lib/database', () => ({
   getUserTestResults: jest.fn(),
   getQuestionsByTestIds: jest.fn(),
   getTestTopicsByIds: jest.fn(),
+  getQuestionsWithTopicByIds: jest.fn(),
 }));
 
 import { GET } from '@/app/api/mistakes/route';
 import { auth } from '@/auth';
-import { getQuestionsByTestIds, getTestTopicsByIds, getUserTestResults } from '@/lib/database';
+import {
+  getQuestionsByTestIds,
+  getQuestionsWithTopicByIds,
+  getTestTopicsByIds,
+  getUserTestResults,
+} from '@/lib/database';
 
 const mockAuth = auth as unknown as jest.MockedFunction<() => Promise<any>>;
 const mockResults = getUserTestResults as jest.MockedFunction<typeof getUserTestResults>;
 const mockQuestions = getQuestionsByTestIds as jest.MockedFunction<typeof getQuestionsByTestIds>;
 const mockTopics = getTestTopicsByIds as jest.MockedFunction<typeof getTestTopicsByIds>;
+const mockQuestionsById = getQuestionsWithTopicByIds as jest.MockedFunction<typeof getQuestionsWithTopicByIds>;
 
 const question = (id: string, correctAnswer: string) => ({
   id, type: 'short-answer' as const, question: `Question ${id}?`,
@@ -38,6 +45,7 @@ describe('GET /api/mistakes', () => {
       ['test-1', [question('q1', 'Mars'), question('q2', 'Venus'), question('q3', 'Pluto')]],
     ]));
     mockTopics.mockResolvedValue(new Map([['test-1', { topic: 'Astronomy', title: 'Astronomy Test' }]]));
+    mockQuestionsById.mockResolvedValue(new Map());
   });
 
   test('requires a signed-in user', async () => {
@@ -64,6 +72,39 @@ describe('GET /api/mistakes', () => {
     expect(data.test.questions.map((q: { id: string }) => q.id)).toEqual(['q2', 'q3']);
     expect(data.test.title).toBe('Mistake review: All topics');
     expect(mockQuestions).toHaveBeenCalledWith(['test-1']);
+  });
+
+  test('a question missed in a quick practice is found by its id and reviewed too', async () => {
+    // A quick practice is never stored as a test: only the saved answers name its questions
+    mockResults.mockResolvedValue([{
+      id: 'result-quick', testId: 'quick-abc-1', score: 1, totalPoints: 2, percentage: 50,
+      correctAnswers: 1, totalQuestions: 2, timeSpent: 120,
+      answers: [{ questionId: 'k1', answer: 'Mars' }, { questionId: 'k2', answer: 'Pluto' }],
+    }] as never);
+    mockQuestionsById.mockResolvedValue(new Map([
+      ['k1', { question: question('k1', 'Mars'), topic: 'Astronomy' }],
+      ['k2', { question: question('k2', 'Venus'), topic: 'Astronomy' }],
+    ]));
+
+    const response = await GET(new NextRequest('http://localhost/api/mistakes'));
+    const data = await response.json();
+
+    expect(mockQuestionsById).toHaveBeenCalledWith(['k1', 'k2']);
+    expect(data).toMatchObject({ available: true, reviewedAttempts: 1, mistakes: 1 });
+    expect(data.test.questions.map((q: { id: string }) => q.id)).toEqual(['k2']);
+  });
+
+  test('a mistake review of its own adds nothing, so its questions are not looked up', async () => {
+    mockResults.mockResolvedValue([{
+      id: 'result-review', testId: 'mistakes-abc-1', score: 0, totalPoints: 1, percentage: 0,
+      correctAnswers: 0, totalQuestions: 1, timeSpent: 30,
+      answers: [{ questionId: 'q1', answer: 'Pluto' }],
+    }] as never);
+
+    const data = await (await GET(new NextRequest('http://localhost/api/mistakes'))).json();
+
+    expect(mockQuestionsById).toHaveBeenCalledWith([]);
+    expect(data.available).toBe(false);
   });
 
   test('says so when every recorded answer was right', async () => {

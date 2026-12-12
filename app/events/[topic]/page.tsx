@@ -9,11 +9,12 @@ import { DEFAULT_TOPICS } from '@/lib/default-topics';
 import { TOPIC_DESCRIPTIONS } from '@/lib/topic-descriptions';
 import { SAMPLE_QUESTIONS, SAMPLE_QUESTION_SETS } from '@/lib/sample-questions';
 import { slugifyTopic, unslugifyTopic, topicDescriptionBlocks, eventFaq } from '@/lib/event-pages';
-import { getIndexableTestsByTopic } from '@/lib/database';
+import { getIndexableTestsByTopic, hasQuickPracticeQuestions } from '@/lib/database';
+import { DEFAULT_QUICK_PRACTICE_COUNT } from '@/lib/quick-practice';
 import { buildTestPath, difficultyLabel, difficultySlug } from '@/lib/test-pages';
 import { SEASON_2027_DIVISIONS, SEASON_2027_THEMES } from '@/lib/divisions';
 import { eventWikiUrl } from '@/lib/resources';
-import { CheckCircle2, ExternalLink, FileText, Sparkles, Upload, BarChart3 } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FileText, Sparkles, Upload, BarChart3, Zap } from 'lucide-react';
 
 interface EventPageProps {
   params: { topic: string };
@@ -89,6 +90,9 @@ export default async function EventPage({ params }: EventPageProps) {
   // Group by URL slug (difficultySlug) so stored values from either CHECK
   // vocabulary ('State' on wide-check DBs, 'Medium' on narrow) land together.
   const indexed = await getIndexableTestsByTopic(topic);
+  // Quick practice draws on questions that already exist, so the entry point
+  // is only offered for an event that has some
+  const quickPractice = await hasQuickPracticeQuestions(topic);
   const indexedByDifficulty = (['easy', 'medium', 'hard'] as const)
     .map((slug) => ({
       difficulty: difficultyLabel(slug),
@@ -158,8 +162,16 @@ export default async function EventPage({ params }: EventPageProps) {
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
+          {quickPractice && (
+            <Link href={`/?quick=${encodeURIComponent(topic)}`}>
+              <Button className="gap-2 bg-purple-600 hover:bg-purple-700">
+                <Zap className="h-4 w-4" />
+                Practice {DEFAULT_QUICK_PRACTICE_COUNT} random questions
+              </Button>
+            </Link>
+          )}
           <Link href="/">
-            <Button className="gap-2 bg-purple-600 hover:bg-purple-700">
+            <Button variant={quickPractice ? 'outline' : 'default'} className={`gap-2 ${quickPractice ? '' : 'bg-purple-600 hover:bg-purple-700'}`}>
               <Sparkles className="h-4 w-4" />
               Generate a {topic} test
             </Button>

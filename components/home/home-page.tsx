@@ -8,10 +8,12 @@ import { TestViewer } from '@/components/scioly/test-viewer';
 import { ResultsScreen } from '@/components/scioly/results-screen';
 import { ExportPdfButton } from '@/components/scioly/export-pdf-button';
 import { ShareTestButton } from '@/components/scioly/share-test-button';
+import { QuickPracticeButton } from '@/components/scioly/quick-practice-button';
 import { ProFeatureModal } from '@/components/subscription/pro-feature-modal';
 import { getActivePromotion, type ActivePromotion } from '@/lib/promotion';
 import { SEASON_2027_DIVISIONS } from '@/lib/divisions';
 import { daysWord, type StreakStats } from '@/lib/streaks';
+import { DEFAULT_QUICK_PRACTICE_COUNT, requestQuickPractice } from '@/lib/quick-practice';
 import {
   loadGeneratorPrefs,
   saveGeneratorPrefs,
@@ -572,6 +574,35 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
       } catch (error) {
         console.error('Error building the mistake review:', error);
         alert('Could not build the mistake review. Please try again.');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, router]);
+
+  // Deep link into quick practice: /?quick=<topic> draws a set of random
+  // questions from the public library and starts it right away.
+  const quickLinkHandledRef = useRef(false);
+  useEffect(() => {
+    const topic = searchParams.get('quick');
+    if (!topic || quickLinkHandledRef.current) return;
+    quickLinkHandledRef.current = true;
+    router.replace('/', { scroll: false });
+
+    (async () => {
+      try {
+        const test = await requestQuickPractice({
+          topic,
+          division: 'both',
+          count: DEFAULT_QUICK_PRACTICE_COUNT,
+        });
+        await handleStartTest(test);
+      } catch (error) {
+        console.error('Error starting quick practice:', error);
+        alert(
+          error instanceof Error
+            ? error.message
+            : 'Could not start quick practice. Please try again.'
+        );
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1357,6 +1388,13 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                 aria-label="Search tests"
               />
             </div>
+            {/* Open to visitors too: the questions already exist, so nothing is generated */}
+            <QuickPracticeButton
+              topics={availableTopics.length > 0 ? availableTopics : DEFAULT_TOPICS}
+              preferredTopic={selectedTopic}
+              disabled={startingTestId !== null}
+              onStart={(test) => void handleStartTest(test)}
+            />
             {session?.user && (
               <>
                 {streak && streak.current > 0 && (

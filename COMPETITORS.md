@@ -22,7 +22,7 @@ explanations and process reports.
 | Feature | scio.ly | SciolyPrep |
 |---|---|---|
 | Practice configuration | Event, question count, time limit, question type (MCQ, FRQ or both), Division, difficulty, subtopics. Marked "Unlimited" | Topic and exam-inspired generators with Division and subtopics (`lib/generation-options.ts`). Free accounts get 5 generations a month, because every test is written by an LLM |
-| Question-bank practice | Tests are drawn from its bank, so no LLM runs per test | None. The library held 364 public tests on 2026-12-10 to draw from |
+| Question-bank practice | Tests are drawn from its bank, so no LLM runs per test | Quick practice (`lib/quick-practice.ts`, `app/api/quick-practice`): random questions from the public tests of an event, ones the student has not answered first, reported ones left out. Unlimited. No subtopic filter yet: stored questions carry no subtopic |
 | Shared test | A link that never expires; same test, each person's own answers and score; load by code; sync modes | Share links for private tests (`app/api/tests/[id]/share/route.ts`). No code entry, no sync |
 | Practice together | Party mode, in real time | None |
 | Question reports | A "find the most bugs" leaderboard | Reports from the results screen and an admin queue (`app/api/question-reports`) |
@@ -39,21 +39,20 @@ explanations and process reports.
 
 ### Gaps worth closing, in order
 
-1. **Question-bank quick practice.** "N random questions from this event,
-   Division and subtopic", drawn from tests that already exist. No LLM call,
-   so it can be unlimited, which is also what the monthly quota rule intends:
-   existing questions are always available.
-2. **AI grading in the UI.** The route is already there and rate limited.
+1. **AI grading in the UI.** The route is already there and rate limited.
    What is missing is the button and a rule for how many free gradings an
    account gets.
-3. **Study-guide content** on the per-event pages: key ideas, worked
+2. **Study-guide content** on the per-event pages: key ideas, worked
    examples, a condensed notesheet. This is where their search traffic
    comes from. The hard part is quality, not the pages.
-4. **Leaderboard.** The data exists (streaks, reports). It waits on a
+3. **Leaderboard.** The data exists (streaks, reports). It waits on a
    decision about showing minors publicly; opt-in with a display name is
    the middle ground.
-5. **Teams and coaches.** Assign practice, see results, run tryouts. The
+4. **Teams and coaches.** Assign practice, see results, run tryouts. The
    largest piece of work here, and it touches the same privacy question.
+
+Closed since the first review: question-bank practice (quick practice,
+2026-12-12). A subtopic filter for it is still open.
 
 Small ones: bookmarks, loading a shared test by a short code, dark mode.
 

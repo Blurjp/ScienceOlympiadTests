@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import {
   getQuestionsByTestIds,
+  getQuestionsWithTopicByIds,
   getTestTopicsByIds,
   getUserTestResults,
 } from '@/lib/database';
 import { buildMistakeTest, collectMistakes } from '@/lib/mistakes';
+import { isQuickPracticeId } from '@/lib/quick-practice';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -55,11 +57,22 @@ export async function GET(request: NextRequest) {
     }
 
     const testIds = Array.from(new Set(results.map((result) => result.testId)));
-    const [questionsByTest, topicsByTest] = await Promise.all([
+    // A quick practice has no stored test: its questions are looked up by
+    // the ids in the saved answers, so what was missed there is reviewed too
+    const quickQuestionIds = Array.from(new Set(
+      results
+        .filter((result) => isQuickPracticeId(result.testId))
+        .flatMap((result) => (result.answers ?? []).map((answer) => answer.questionId))
+    ));
+    const [questionsByTest, topicsByTest, questionsById] = await Promise.all([
       getQuestionsByTestIds(testIds),
       getTestTopicsByIds(testIds),
+      getQuestionsWithTopicByIds(quickQuestionIds),
     ]);
-    const mistakes = collectMistakes({ results, questionsByTest, topicsByTest }, { topic });
+    const mistakes = collectMistakes(
+      { results, questionsByTest, topicsByTest, questionsById },
+      { topic }
+    );
 
     return NextResponse.json({
       available: mistakes.length > 0,

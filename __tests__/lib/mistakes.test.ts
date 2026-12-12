@@ -98,3 +98,63 @@ describe('buildMistakeTest', () => {
     expect(buildMistakeTest([], undefined).title).toBe('Mistake review: All topics');
   });
 });
+
+describe('quick practice attempts', () => {
+  const quickId = 'quick-abc-123';
+  const questionsById = new Map([
+    ['k1', { question: question('k1', 'Mars'), topic: 'Astronomy' }],
+    ['k2', { question: question('k2', 'Venus'), topic: 'Astronomy' }],
+    ['k3', { question: question('k3', 'Sun'), topic: 'Meteorology' }],
+  ]);
+  const onlyQuick = {
+    questionsByTest: new Map<string, Question[]>(),
+    topicsByTest: new Map<string, { topic: string; title: string }>(),
+    questionsById,
+  };
+
+  test('a question missed in a quick practice is found from the saved answer', () => {
+    const mistakes = collectMistakes({
+      ...onlyQuick,
+      results: [attempt('r1', quickId, [{ questionId: 'k1', answer: 'Mars' }, { questionId: 'k2', answer: 'Pluto' }])],
+    });
+
+    expect(mistakes.map((q) => q.id)).toEqual(['k2']);
+  });
+
+  test('a quick practice has no topic of its own, so the question decides', () => {
+    const results = [attempt('r1', quickId, [{ questionId: 'k2', answer: 'x' }, { questionId: 'k3', answer: 'x' }])];
+
+    expect(collectMistakes({ ...onlyQuick, results }, { topic: 'Astronomy' }).map((q) => q.id)).toEqual(['k2']);
+    expect(collectMistakes({ ...onlyQuick, results }, { topic: 'Meteorology' }).map((q) => q.id)).toEqual(['k3']);
+  });
+
+  test('a question that is no longer stored is passed over', () => {
+    const mistakes = collectMistakes({
+      ...onlyQuick,
+      results: [attempt('r1', quickId, [{ questionId: 'gone', answer: 'x' }])],
+    });
+
+    expect(mistakes).toEqual([]);
+  });
+
+  test('the most recent attempt decides, whichever kind it was', () => {
+    // The question of the real test, as the route would look it up for the quick practice
+    const both = {
+      questionsByTest,
+      topicsByTest,
+      questionsById: new Map<string, { question: Question; topic: string }>([
+        ['a', { question: question('a', 'Mars'), topic: 'Astronomy' }],
+        ...Array.from(questionsById),
+      ]),
+    };
+    const answeredRightLater = attempt('r2', quickId, [{ questionId: 'a', answer: 'Mars' }]);
+    const answeredWrongEarlier = attempt('r1', 't1', [{ questionId: 'a', answer: 'Pluto' }]);
+    const answeredWrongLater = attempt('r2', quickId, [{ questionId: 'a', answer: 'Pluto' }]);
+    const answeredRightEarlier = attempt('r1', 't1', [{ questionId: 'a', answer: 'Mars' }]);
+
+    expect(collectMistakes({ ...both, results: [answeredRightLater, answeredWrongEarlier] }).map((q) => q.id))
+      .not.toContain('a');
+    expect(collectMistakes({ ...both, results: [answeredWrongLater, answeredRightEarlier] }).map((q) => q.id))
+      .toContain('a');
+  });
+});

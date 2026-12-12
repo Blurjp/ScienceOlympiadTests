@@ -7,6 +7,7 @@ A comprehensive Science Olympiad test-taking application with PDF parsing capabi
 - **User Authentication**: Secure Google OAuth login with user profiles
 - **PDF Parser**: Upload Science Olympiad test PDFs and automatically extract questions
 - **Test Browser**: Browse tests by year, topic, and difficulty
+- **Quick Practice**: Unlimited short tests of random questions that already exist in the public library. No AI runs and nothing is taken from the monthly generations; choose an event, a division and 5–20 questions
 - **Interactive Test Taking**:
   - Multiple choice, short answer, calculation, and diagram questions
   - Built-in timer with visual indicators

@@ -1079,7 +1079,28 @@ export async function searchQuestions(filters: {
   const result = await database.execute({ sql: query, args });
 
   // Batch-load options for all matched questions (avoids N+1)
-  const questionIds = (result.rows as any[]).map((q) => q.id);
+  const optionsByQuestion = await loadOptionsByQuestion(
+    database,
+    (result.rows as any[]).map((q) => q.id as string)
+  );
+
+  return (result.rows as any[]).map((q) => ({
+    id: q.id,
+    type: q.type,
+    question: q.question,
+    correctAnswer: q.correct_answer,
+    points: q.points,
+    category: q.category,
+    options: optionsByQuestion.has(q.id) ? optionsByQuestion.get(q.id)! : undefined,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Quick practice: random questions that already exist in the public library
+// ---------------------------------------------------------------------------
+
+/** The choices of a set of questions, in order, in one query per chunk. */
+async function loadOptionsByQuestion(database: Client, questionIds: string[]) {
   const optionsByQuestion = new Map<string, string[]>();
   for (const idChunk of chunk(questionIds, 500)) {
     const placeholders = idChunk.map(() => '?').join(',');
@@ -1093,16 +1114,99 @@ export async function searchQuestions(filters: {
       optionsByQuestion.set(o.question_id, list);
     }
   }
+  return optionsByQuestion;
+}
 
-  return (result.rows as any[]).map((q) => ({
-    id: q.id,
-    type: q.type,
-    question: q.question,
-    correctAnswer: q.correct_answer,
-    points: q.points,
-    category: q.category,
-    options: optionsByQuestion.has(q.id) ? optionsByQuestion.get(q.id)! : undefined,
-  }));
+/** Every question a student could be served: graded, and answerable as its type asks. */
+const SERVABLE_QUESTION_SQL = `TRIM(COALESCE(q.correct_answer, '')) <> ''
+  AND NOT (q.type = 'multiple-choice'
+           AND NOT EXISTS (SELECT 1 FROM question_options o WHERE o.question_id = q.id))`;
+
+/**
+ * A random sample of questions from the public tests of a topic. Private
+ * tests are never drawn from, and a question with an open report is left
+ * out until the report is resolved.
+ */
+export async function getQuickPracticeCandidates(topic: string, limit: number): Promise<Question[]> {
+  await initializeQuestionReportTables();
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: `SELECT q.* FROM questions q
+          JOIN tests t ON t.id = q.test_id
+          WHERE t.is_public = 1
+            AND t.topic = ?
+            AND ${SERVABLE_QUESTION_SQL}
+            AND q.id NOT IN (SELECT question_id FROM question_reports WHERE status = 'open')
+          ORDER BY RANDOM()
+          LIMIT ${Math.max(1, Math.floor(limit))}`,
+    args: [topic],
+  });
+  const rows = result.rows as any[];
+  const optionsByQuestion = await loadOptionsByQuestion(database, rows.map((row) => row.id as string));
+  return rows.map((row) => mapQuestionRow(row, optionsByQuestion));
+}
+
+/** Whether an event has anything to serve; used to show or hide the entry points. */
+export async function hasQuickPracticeQuestions(topic: string): Promise<boolean> {
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: `SELECT 1 AS found FROM questions q
+          JOIN tests t ON t.id = q.test_id
+          WHERE t.is_public = 1 AND t.topic = ? AND ${SERVABLE_QUESTION_SQL}
+          LIMIT 1`,
+    args: [topic],
+  });
+  return result.rows.length > 0;
+}
+
+/** The most recent attempts whose answers are read to tell seen questions from new ones. */
+const MAX_ANSWERED_ATTEMPTS = 100;
+
+/** Ids of the questions a user has answered, from their recorded attempts. */
+export async function getAnsweredQuestionIds(userId: string): Promise<Set<string>> {
+  const database = await getDatabase();
+  const result = await database.execute({
+    sql: `SELECT answers_json FROM test_results WHERE user_id = ?
+          ORDER BY completed_at DESC LIMIT ${MAX_ANSWERED_ATTEMPTS}`,
+    args: [userId],
+  });
+  const ids = new Set<string>();
+  for (const row of result.rows as { answers_json?: string | null }[]) {
+    for (const answer of parseStoredAnswers(row.answers_json) ?? []) ids.add(answer.questionId);
+  }
+  return ids;
+}
+
+/**
+ * Questions by id, each with the topic of the test it belongs to. For sets
+ * that were never stored as a test (a quick practice), which are known only
+ * from the answers saved with an attempt.
+ */
+export async function getQuestionsWithTopicByIds(
+  ids: string[]
+): Promise<Map<string, { question: Question; topic?: string }>> {
+  const map = new Map<string, { question: Question; topic?: string }>();
+  if (ids.length === 0) return map;
+  const database = await getDatabase();
+
+  for (const idChunk of chunk(Array.from(new Set(ids)), 500)) {
+    const placeholders = idChunk.map(() => '?').join(',');
+    const result = await database.execute({
+      sql: `SELECT q.*, t.topic AS test_topic FROM questions q
+            LEFT JOIN tests t ON t.id = q.test_id
+            WHERE q.id IN (${placeholders})`,
+      args: idChunk,
+    });
+    const rows = result.rows as any[];
+    const optionsByQuestion = await loadOptionsByQuestion(database, rows.map((row) => row.id as string));
+    for (const row of rows) {
+      map.set(row.id as string, {
+        question: mapQuestionRow(row, optionsByQuestion),
+        topic: row.test_topic ?? undefined,
+      });
+    }
+  }
+  return map;
 }
 
 export async function getAvailableYears(): Promise<number[]> {

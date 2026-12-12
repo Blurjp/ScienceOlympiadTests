@@ -8,6 +8,7 @@ import { Test, Question } from './types';
 import type { TestResultData } from './database';
 import { isQuestionAnswerCorrect, questionAnswerKey } from './utils';
 import { normalizeTopic } from './topic-utils';
+import { isQuickPracticeId } from './quick-practice';
 
 /** Upper bound for one review test, matching the largest generated test. */
 export const MISTAKE_LIMIT = 40;
@@ -19,6 +20,12 @@ export interface MistakeSources {
   questionsByTest: ReadonlyMap<string, Question[]>;
   /** The topic of each test, used to filter and to title the review. */
   topicsByTest: ReadonlyMap<string, { topic: string; title: string }>;
+  /**
+   * Questions by id, each with its test's topic, for a quick practice: it
+   * is never stored as a test, so its questions are known only from the
+   * answers saved with the attempt.
+   */
+  questionsById?: ReadonlyMap<string, { question: Question; topic?: string }>;
 }
 
 /**
@@ -39,17 +46,32 @@ export function collectMistakes(
     // Nothing to review for attempts that predate per-question recording, or
     // that were submitted without a single answer (the route skips these too)
     if (!result.answers?.length) continue;
-    if (topic && normalizeTopic(sources.topicsByTest.get(result.testId)?.topic ?? '') !== topic) {
-      continue;
-    }
     const answers = new Map(result.answers.map(({ questionId, answer }) => [questionId, answer]));
-    for (const question of sources.questionsByTest.get(result.testId) ?? []) {
-      if (seen.has(question.id)) continue;
+    const judge = (question: Question) => {
+      if (seen.has(question.id)) return;
       seen.add(question.id);
-      if (!questionAnswerKey(question)) continue;
+      if (!questionAnswerKey(question)) return;
       if (!isQuestionAnswerCorrect(answers.get(question.id) ?? '', question)) {
         mistakes.push(question);
       }
+    };
+
+    if (isQuickPracticeId(result.testId)) {
+      // Only the questions that were answered are on record for a quick practice
+      for (const { questionId } of result.answers) {
+        const found = sources.questionsById?.get(questionId);
+        if (!found) continue;
+        if (topic && normalizeTopic(found.topic ?? '') !== topic) continue;
+        judge(found.question);
+      }
+      continue;
+    }
+
+    if (topic && normalizeTopic(sources.topicsByTest.get(result.testId)?.topic ?? '') !== topic) {
+      continue;
+    }
+    for (const question of sources.questionsByTest.get(result.testId) ?? []) {
+      judge(question);
     }
   }
   return mistakes;
