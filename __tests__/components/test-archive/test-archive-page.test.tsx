@@ -7,7 +7,7 @@
  * "Take online" hand-off for actual tests (not answer keys).
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { TestArchivePage } from '@/components/test-archive/test-archive-page';
 import type { OnlineTestFacets, ScrapedArchiveFacets } from '@/lib/test-archive';
 
@@ -22,7 +22,15 @@ const onlineFacets: OnlineTestFacets = {
   divisions: ['B', 'C'],
   difficulties: ['Easy'],
 };
-const pdfFacets: ScrapedArchiveFacets = { topics: ['Astronomy'], total: 267 };
+// Sparse metadata, as the archive holds it before a structure-aware re-scrape
+const pdfFacets: ScrapedArchiveFacets = {
+  topics: ['Astronomy'],
+  total: 267,
+  years: [],
+  divisions: [],
+  withYear: 0,
+  withDivision: 0,
+};
 
 const summary = {
   id: 'abc',
@@ -160,10 +168,48 @@ describe('TestArchivePage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /PDF archive/ }));
     await screen.findByRole('button', { name: /^Astronomy/ });
+    // Scoped to the PDF tab: the "Take online" tab has a Season select of its own
+    const pdf = within(screen.getByRole('tabpanel', { name: /PDF archive/ }));
+    // Too few archived files record a season or division: those filters stay hidden
+    expect(pdf.queryByLabelText('Season')).not.toBeInTheDocument();
+    expect(pdf.queryByRole('button', { name: 'Division B' })).not.toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText('Search archived files'), { target: { value: 'hubble' } });
 
     await waitFor(() => {
       expect(requestedUrls().some((url) => url.includes('mode=events') && url.includes('search=hubble'))).toBe(true);
+    });
+  });
+
+  test('season and division filters appear once enough archived files record them', async () => {
+    const rich: ScrapedArchiveFacets = {
+      topics: ['Astronomy'],
+      total: 267,
+      years: [
+        { year: 2019, count: 120 },
+        { year: 2018, count: 80 },
+      ],
+      divisions: [
+        { division: 'B', count: 90 },
+        { division: 'C', count: 60 },
+      ],
+      withYear: 200,
+      withDivision: 150,
+    };
+    render(<TestArchivePage initialFacets={{ online: onlineFacets, pdf: rich }} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /PDF archive/ }));
+    await screen.findByRole('button', { name: /^Astronomy/ });
+    const pdf = within(screen.getByRole('tabpanel', { name: /PDF archive/ }));
+
+    fireEvent.change(pdf.getByLabelText('Season'), { target: { value: '2019' } });
+    await waitFor(() => {
+      expect(requestedUrls().some((url) => url.includes('mode=events') && url.includes('year=2019'))).toBe(true);
+    });
+
+    fireEvent.click(pdf.getByRole('button', { name: 'Division C' }));
+    await waitFor(() => {
+      expect(requestedUrls().some((url) => url.includes('year=2019') && url.includes('division=C'))).toBe(true);
     });
   });
 

@@ -2421,8 +2421,10 @@ export async function saveScrapedTestsBatch(tests: ScrapedTest[]): Promise<{ ins
   // a re-scrape also CORRECTS stale metadata — historically, mis-filed topics
   // (e.g. Thermodynamics tests stored under Chemistry Lab) were kept forever
   // by INSERT OR IGNORE, since the duplicate URL made the fresh, correctly
-  // labeled parse a no-op. Parsed state (parsed/parsed_at/question_count) is
-  // intentionally preserved.
+  // labeled parse a no-op. Season, tournament, and division are only ever
+  // filled in, never cleared: the link text rarely names them, so a parse
+  // that could not infer one must not erase a value an earlier pass recorded.
+  // Parsed state (parsed/parsed_at/question_count) is intentionally preserved.
   const seenUrls = new Set<string>();
   const statements: InStatement[] = [];
   for (const test of tests) {
@@ -2435,8 +2437,8 @@ export async function saveScrapedTestsBatch(tests: ScrapedTest[]): Promise<{ ins
         ON CONFLICT(url) DO UPDATE SET
           topic = excluded.topic,
           year = COALESCE(excluded.year, scraped_tests.year),
-          tournament = excluded.tournament,
-          division = excluded.division,
+          tournament = COALESCE(excluded.tournament, scraped_tests.tournament),
+          division = COALESCE(excluded.division, scraped_tests.division),
           test_type = excluded.test_type,
           title = excluded.title`,
       args: [
@@ -2606,26 +2608,52 @@ function rowToScrapedTest(r: any): ScrapedTest {
   };
 }
 
-// WHERE fragment for the archive's search box. It matches the link text,
-// the event, and the stored URL: the descriptive part of an archived file
-// (tournament, season, division) usually lives in its file name, which is
-// the last segment of the URL.
-function buildScrapedSearchClause(search?: string): { whereClause: string; args: any[] } {
-  if (!search) return { whereClause: '', args: [] };
-  // Escape LIKE wildcards in user input so "%"/"_" match literally
-  const pattern = `%${search.replace(/([%_\\])/g, '\\$1')}%`;
-  return {
-    whereClause: "(title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\')",
-    args: [pattern, pattern, pattern],
-  };
+export interface ScrapedArchiveFilters {
+  /** Matches link text, event, and the file name inside the URL. */
+  search?: string;
+  year?: number;
+  /** 'B' or 'C'; files tagged 'BC' match both. */
+  division?: string;
 }
 
-/** Per-event counts for the archive's event grid. With `search` the counts
- * are of matching files, so the grid narrows with the query. */
-export async function getScrapedEventGroups(search?: string): Promise<ScrapedEventGroup[]> {
+// WHERE builder shared by the public archive queries. The search matches the
+// link text, the event, and the stored URL: the descriptive part of an
+// archived file (tournament, season, division) usually lives in its file name,
+// which is the last segment of the URL.
+function buildScrapedArchiveFilterClause(
+  filters: ScrapedArchiveFilters
+): { whereClause: string; args: any[] } {
+  const conditions: string[] = [];
+  const args: any[] = [];
+
+  if (filters.search) {
+    // Escape LIKE wildcards in user input so "%"/"_" match literally
+    const pattern = `%${filters.search.replace(/([%_\\])/g, '\\$1')}%`;
+    conditions.push(
+      "(title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\')"
+    );
+    args.push(pattern, pattern, pattern);
+  }
+  if (filters.year !== undefined) {
+    conditions.push('year = ?');
+    args.push(filters.year);
+  }
+  if (filters.division === 'B' || filters.division === 'C') {
+    conditions.push("division IN (?, 'BC')");
+    args.push(filters.division);
+  }
+
+  return { whereClause: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', args };
+}
+
+/** Per-event counts for the archive's event grid. With filters, the counts
+ * are of matching files, so the grid narrows with them. */
+export async function getScrapedEventGroups(
+  filters: ScrapedArchiveFilters = {}
+): Promise<ScrapedEventGroup[]> {
   const database = await getDatabase();
   await initializeScrapedTestsTable();
-  const { whereClause, args } = buildScrapedSearchClause(search);
+  const { whereClause, args } = buildScrapedArchiveFilterClause(filters);
 
   const result = await database.execute({
     sql: `
@@ -2654,11 +2682,14 @@ export async function getScrapedEventGroups(search?: string): Promise<ScrapedEve
 }
 
 /** Archived files for one event, ordered by type then file name. */
-export async function getScrapedTestsForEvent(topic: string, search?: string): Promise<ScrapedTest[]> {
+export async function getScrapedTestsForEvent(
+  topic: string,
+  filters: ScrapedArchiveFilters = {}
+): Promise<ScrapedTest[]> {
   const database = await getDatabase();
   await initializeScrapedTestsTable();
-  const { whereClause, args } = buildScrapedSearchClause(search);
-  const extraConditions = whereClause ? `AND ${whereClause}` : '';
+  const { whereClause, args } = buildScrapedArchiveFilterClause(filters);
+  const extraConditions = whereClause ? `AND ${whereClause.replace(/^WHERE /, '')}` : '';
 
   const result = await database.execute({
     sql: `
@@ -2673,18 +2704,45 @@ export async function getScrapedTestsForEvent(topic: string, search?: string): P
   return (result.rows as any[]).map(rowToScrapedTest);
 }
 
-/** Archive-wide facts for the page header: how many files, across how many
- * events. Nothing here is faceted by season or division because the source
- * data rarely records either. */
+/** Archive-wide facts: how many files, across how many events and seasons,
+ * and how many rows record a season or a division. */
 export async function getScrapedArchiveFacets(): Promise<ScrapedArchiveFacets> {
   const database = await getDatabase();
   await initializeScrapedTestsTable();
 
-  const result = await database.execute('SELECT topic, COUNT(*) AS total FROM scraped_tests GROUP BY topic');
-  const rows = result.rows as any[];
+  const [byTopic, byYear, byDivision, coverage] = await Promise.all([
+    database.execute('SELECT topic, COUNT(*) AS total FROM scraped_tests GROUP BY topic'),
+    database.execute(
+      'SELECT year, COUNT(*) AS total FROM scraped_tests WHERE year IS NOT NULL GROUP BY year ORDER BY year DESC'
+    ),
+    database.execute(
+      "SELECT division, COUNT(*) AS total FROM scraped_tests WHERE division IN ('B', 'C', 'BC') GROUP BY division"
+    ),
+    database.execute(
+      "SELECT SUM(year IS NOT NULL) AS with_year, SUM(division IN ('B', 'C', 'BC')) AS with_division FROM scraped_tests"
+    ),
+  ]);
+
+  const topicRows = byTopic.rows as any[];
+  const divisionCounts = new Map<ArchiveDivision, number>();
+  for (const row of byDivision.rows as any[]) {
+    const division = normalizeDivision(row.division);
+    const count = Number(row.total ?? 0);
+    if (division === 'B' || division === 'BC') divisionCounts.set('B', (divisionCounts.get('B') ?? 0) + count);
+    if (division === 'C' || division === 'BC') divisionCounts.set('C', (divisionCounts.get('C') ?? 0) + count);
+  }
+  const coverageRow = (coverage.rows[0] ?? {}) as any;
+  const total = topicRows.reduce((sum, r) => sum + Number(r.total ?? 0), 0);
+
   return {
-    topics: rows.map((r) => r.topic).filter(Boolean).sort(),
-    total: rows.reduce((sum, r) => sum + (r.total ?? 0), 0),
+    topics: topicRows.map((r) => r.topic).filter(Boolean).sort(),
+    total,
+    years: (byYear.rows as any[]).map((r) => ({ year: r.year, count: r.total ?? 0 })),
+    divisions: Array.from(divisionCounts.entries())
+      .map(([division, count]) => ({ division, count }))
+      .sort((a, b) => a.division.localeCompare(b.division)),
+    withYear: Number(coverageRow.with_year ?? 0),
+    withDivision: Number(coverageRow.with_division ?? 0),
   };
 }
 

@@ -10,11 +10,44 @@ import {
   archiveFileName,
   buildImportHref,
   buildUploadHref,
+  hasDivisionFilter,
+  hasYearFilter,
   importModeFor,
   normalizeDivision,
   resolveArchiveUrl,
   takeOnlineHref,
+  type ScrapedArchiveFacets,
 } from '@/lib/test-archive';
+
+describe('archive filter availability', () => {
+  const sparse: ScrapedArchiveFacets = {
+    topics: ['Astronomy'],
+    total: 100,
+    years: [],
+    divisions: [],
+    withYear: 0,
+    withDivision: 0,
+  };
+
+  test('a filter stays hidden while too few files record the value', () => {
+    expect(hasYearFilter({ ...sparse, withYear: 39, years: [{ year: 2019, count: 39 }, { year: 2018, count: 0 }] })).toBe(false);
+    expect(hasDivisionFilter({ ...sparse, withDivision: 39, divisions: [{ division: 'B', count: 39 }] })).toBe(false);
+  });
+
+  test('a filter appears at 40% coverage', () => {
+    expect(hasYearFilter({ ...sparse, withYear: 40, years: [{ year: 2019, count: 30 }, { year: 2018, count: 10 }] })).toBe(true);
+    expect(hasDivisionFilter({ ...sparse, withDivision: 40, divisions: [{ division: 'B', count: 40 }] })).toBe(true);
+  });
+
+  test('one recorded season is not a choice, so the season filter stays hidden', () => {
+    expect(hasYearFilter({ ...sparse, withYear: 100, years: [{ year: 2019, count: 100 }] })).toBe(false);
+  });
+
+  test('never on an empty archive or missing facets', () => {
+    expect(hasYearFilter(null)).toBe(false);
+    expect(hasDivisionFilter({ ...sparse, total: 0, withYear: 0 })).toBe(false);
+  });
+});
 
 describe('resolveArchiveUrl', () => {
   test('prefixes site-relative wiki paths with the scioly.org origin', () => {

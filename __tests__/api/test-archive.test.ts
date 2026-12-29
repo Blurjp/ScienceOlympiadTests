@@ -55,7 +55,7 @@ describe('GET /api/test-archive', () => {
       expect(response.status).toBe(200);
       expect(data.events).toEqual([sampleEvent]);
       expect(response.headers.get('cache-control')).toContain('public');
-      expect(mockGetScrapedEventGroups).toHaveBeenCalledWith(undefined);
+      expect(mockGetScrapedEventGroups).toHaveBeenCalledWith({ search: undefined, year: undefined, division: undefined });
     });
 
     test('forwards the search so the grid narrows with it', async () => {
@@ -63,7 +63,25 @@ describe('GET /api/test-archive', () => {
 
       await GET(request('mode=events&search=%20hubble%20'));
 
-      expect(mockGetScrapedEventGroups).toHaveBeenCalledWith('hubble');
+      expect(mockGetScrapedEventGroups).toHaveBeenCalledWith({ search: 'hubble', year: undefined, division: undefined });
+    });
+
+    test('forwards season and division, dropping malformed values', async () => {
+      mockGetScrapedEventGroups.mockResolvedValue([]);
+
+      await GET(request('mode=events&year=2019&division=C'));
+      await GET(request('mode=events&year=abc&division=X'));
+
+      expect(mockGetScrapedEventGroups).toHaveBeenNthCalledWith(1, {
+        search: undefined,
+        year: 2019,
+        division: 'C',
+      });
+      expect(mockGetScrapedEventGroups).toHaveBeenNthCalledWith(2, {
+        search: undefined,
+        year: undefined,
+        division: undefined,
+      });
     });
   });
 
@@ -71,13 +89,17 @@ describe('GET /api/test-archive', () => {
     test('returns the files of one event', async () => {
       mockGetScrapedTestsForEvent.mockResolvedValue([sampleEntry]);
 
-      const response = await GET(request('mode=entries&topic=Astronomy&search=state'));
+      const response = await GET(request('mode=entries&topic=Astronomy&search=state&year=2014&division=B'));
       const data = await response.json();
 
       expect(response.status).toBe(200);
       expect(data.entries).toEqual([sampleEntry]);
       expect(response.headers.get('cache-control')).toContain('public');
-      expect(mockGetScrapedTestsForEvent).toHaveBeenCalledWith('Astronomy', 'state');
+      expect(mockGetScrapedTestsForEvent).toHaveBeenCalledWith('Astronomy', {
+        search: 'state',
+        year: 2014,
+        division: 'B',
+      });
     });
 
     test('refuses to list the whole archive without an event', async () => {
@@ -89,8 +111,15 @@ describe('GET /api/test-archive', () => {
   });
 
   describe('mode=facets', () => {
-    test('returns archive-wide facts', async () => {
-      const facets = { topics: ['Astronomy', 'Forensics'], total: 1596 };
+    test('returns archive-wide facts, including how many rows can be filtered', async () => {
+      const facets = {
+        topics: ['Astronomy', 'Forensics'],
+        total: 1596,
+        years: [{ year: 2019, count: 12 }],
+        divisions: [{ division: 'C', count: 7 }],
+        withYear: 12,
+        withDivision: 7,
+      };
       mockGetScrapedArchiveFacets.mockResolvedValue(facets);
 
       const response = await GET(request('mode=facets'));

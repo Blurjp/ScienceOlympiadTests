@@ -9,6 +9,8 @@ import {
   TEST_TYPE_GROUP_LABELS,
   TEST_TYPE_LABELS,
   archiveFileName,
+  hasDivisionFilter,
+  hasYearFilter,
   importModeFor,
   isImportableEntry,
   takeOnlineHref,
@@ -17,7 +19,7 @@ import {
   type ScrapedArchiveFacets,
   type ScrapedEventGroup,
 } from '@/lib/test-archive';
-import { SearchInput } from './archive-filters';
+import { DivisionPills, SearchInput, SelectField, type DivisionFilter } from './archive-filters';
 
 type TypeFilter = 'all' | ArchiveFileType;
 
@@ -49,6 +51,10 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Season and division filters only appear once enough archived files
+  // record them (see hasYearFilter / hasDivisionFilter)
+  const [year, setYear] = useState('');
+  const [division, setDivision] = useState<DivisionFilter>('all');
 
   const [selected, setSelected] = useState<ScrapedEventGroup | null>(null);
   const [entries, setEntries] = useState<ArchiveEntry[]>([]);
@@ -85,13 +91,15 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
     const current = ++eventsRequestId.current;
     setIsLoading(true);
     setError(null);
-    // A new search means the open event may no longer be in the grid
+    // A new filter means the open event may no longer be in the grid
     setSelected(null);
     setEntries([]);
 
     const params = new URLSearchParams();
     params.set('mode', 'events');
     if (debouncedSearch) params.set('search', debouncedSearch);
+    if (year) params.set('year', year);
+    if (division !== 'all') params.set('division', division);
 
     fetch(`/api/test-archive?${params.toString()}`)
       .then(async (response) => {
@@ -111,7 +119,7 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
       .finally(() => {
         if (current === eventsRequestId.current) setIsLoading(false);
       });
-  }, [debouncedSearch, reloadKey]);
+  }, [debouncedSearch, year, division, reloadKey]);
 
   // Files inside the open event
   useEffect(() => {
@@ -125,6 +133,8 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
     params.set('mode', 'entries');
     params.set('topic', selected.topic);
     if (debouncedSearch) params.set('search', debouncedSearch);
+    if (year) params.set('year', year);
+    if (division !== 'all') params.set('division', division);
 
     fetch(`/api/test-archive?${params.toString()}`)
       .then(async (response) => {
@@ -144,9 +154,17 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
       .finally(() => {
         if (current === entriesRequestId.current) setEntriesLoading(false);
       });
-  }, [selected, debouncedSearch]);
+  }, [selected, debouncedSearch, year, division]);
 
   const fileTotal = events.reduce((sum, event) => sum + event.total, 0);
+  const showYearFilter = hasYearFilter(facets);
+  const showDivisionFilter = hasDivisionFilter(facets);
+  const hasFilters = debouncedSearch !== '' || year !== '' || division !== 'all';
+  const clearFilters = () => {
+    setSearchInput('');
+    setYear('');
+    setDivision('all');
+  };
   const countsByType = entries.reduce<Record<string, number>>((acc, entry) => {
     acc[entry.testType] = (acc[entry.testType] || 0) + 1;
     return acc;
@@ -171,12 +189,31 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
               : 'Search by event, tournament, or file name…'
           }
         />
-        {searchInput && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setSearchInput('')}>
-            Clear search
+        {showYearFilter && (
+          <SelectField
+            label="Season"
+            value={year}
+            onChange={setYear}
+            options={[
+              { value: '', label: 'All seasons' },
+              ...(facets?.years ?? []).map((y) => ({ value: String(y.year), label: String(y.year) })),
+            ]}
+            className="max-w-[150px]"
+          />
+        )}
+        {hasFilters && (
+          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+            Clear filters
           </Button>
         )}
       </div>
+      {showDivisionFilter && (
+        <DivisionPills
+          value={division}
+          onChange={setDivision}
+          available={(facets?.divisions ?? []).map((d) => d.division)}
+        />
+      )}
 
       {selected ? (
         <div className="space-y-4">
@@ -330,16 +367,16 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
           {!error && !isLoading && events.length === 0 && (
             <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
               <p className="font-medium text-gray-900">
-                {debouncedSearch ? 'No archived files match that search.' : 'The PDF archive is empty right now.'}
+                {hasFilters ? 'No archived files match these filters.' : 'The PDF archive is empty right now.'}
               </p>
               <p className="mt-1 text-sm text-gray-600">
-                {debouncedSearch
-                  ? 'Try a shorter search: an event name, a tournament, or a year.'
+                {hasFilters
+                  ? 'Try a shorter search, or a different season or division.'
                   : 'Past tests are still available through the community archives on the resources page.'}
               </p>
-              {debouncedSearch ? (
-                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setSearchInput('')}>
-                  Clear search
+              {hasFilters ? (
+                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+                  Clear filters
                 </Button>
               ) : (
                 <Link href="/resources" className="mt-3 inline-block">

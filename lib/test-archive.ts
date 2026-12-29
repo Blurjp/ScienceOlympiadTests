@@ -34,11 +34,31 @@ export interface ScrapedEventGroup {
   other: number;
 }
 
-/** Archive-wide facts for the page header. Only what the data actually
- * records: seasons, divisions, and tournaments are too sparse to facet on. */
+/** Archive-wide facts for the page header and filters. Season and division
+ * are only filterable once enough rows carry them: the source page records
+ * them in its structure, which the first scrape did not read, so coverage is
+ * reported and the UI hides a filter it would make misleading. */
 export interface ScrapedArchiveFacets {
   topics: string[];
   total: number;
+  /** Seasons with archived files, newest first. */
+  years: { year: number; count: number }[];
+  /** Divisions with archived files; 'BC' files count under both. */
+  divisions: { division: ArchiveDivision; count: number }[];
+  /** Rows that record a season / a division, out of `total`. */
+  withYear: number;
+  withDivision: number;
+}
+
+/** A filter is worth showing once this share of rows can answer it. */
+export const ARCHIVE_FILTER_MIN_COVERAGE = 0.4;
+
+export function hasYearFilter(facets: ScrapedArchiveFacets | null): boolean {
+  return !!facets && facets.total > 0 && facets.withYear / facets.total >= ARCHIVE_FILTER_MIN_COVERAGE && facets.years.length > 1;
+}
+
+export function hasDivisionFilter(facets: ScrapedArchiveFacets | null): boolean {
+  return !!facets && facets.total > 0 && facets.withDivision / facets.total >= ARCHIVE_FILTER_MIN_COVERAGE && facets.divisions.length > 0;
 }
 
 /** Facets for filtering the "Take online" tab (public tests table). */

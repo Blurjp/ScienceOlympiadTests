@@ -97,16 +97,17 @@ describe('Test Archive: event grid', () => {
     getMockClient().execute.mockClear();
   });
 
-  test('counts files per event and type; the search narrows the counts', async () => {
-    await getScrapedEventGroups('mit%');
+  test('season and division are plain column filters; BC files match both divisions', async () => {
+    await getScrapedEventGroups({ search: 'mit%', year: 2019, division: 'C' });
 
     const query = findStatement('GROUP BY topic');
     expect(query.sql).toContain("test_type = 'test'");
     expect(query.sql).toContain("test_type = 'answer_sheet'");
+    expect(query.sql).toContain('year = ?');
+    expect(query.sql).toContain("division IN (?, 'BC')");
     // LIKE wildcards in user input are escaped; title, topic, and URL are searched
     const escaped = '%mit\\%%';
-    expect(query.args).toEqual([escaped, escaped, escaped]);
-    expect(query.sql).toContain('url LIKE ?');
+    expect(query.args).toEqual([escaped, escaped, escaped, 2019, 'C']);
   });
 
   test('no search means no LIKE clause', async () => {
@@ -115,6 +116,15 @@ describe('Test Archive: event grid', () => {
     const query = findStatement('GROUP BY topic');
     expect(query.sql).not.toContain('LIKE');
     expect(query.args).toEqual([]);
+  });
+
+  test('season and division are plain column filters; BC files match both divisions', async () => {
+    await getScrapedEventGroups({ year: 2019, division: 'C' });
+
+    const query = findStatement('GROUP BY topic');
+    expect(query.sql).toContain('year = ?');
+    expect(query.sql).toContain("division IN (?, 'BC')");
+    expect(query.args).toEqual([2019, 'C']);
   });
 
   test('maps the aggregate columns to counts', async () => {
@@ -131,16 +141,39 @@ describe('Test Archive: event grid', () => {
     ]);
   });
 
-  test('facets report the event list and the file total', async () => {
+  test('facets report events, seasons, divisions, and how many rows carry them', async () => {
     getMockClient().execute.mockImplementation(async (statement: any) => {
       const sql = typeof statement === 'string' ? statement : statement?.sql;
       if (sql?.includes('GROUP BY topic')) {
         return { rows: [{ topic: 'Forensics', total: 84 }, { topic: 'Astronomy', total: 267 }] };
       }
+      if (sql?.includes('GROUP BY year')) {
+        return { rows: [{ year: 2019, total: 10 }, { year: 2018, total: 5 }] };
+      }
+      if (sql?.includes('GROUP BY division')) {
+        return { rows: [{ division: 'B', total: 3 }, { division: 'BC', total: 2 }] };
+      }
+      if (sql?.includes('SUM(year IS NOT NULL)')) {
+        return { rows: [{ with_year: 15, with_division: 5 }] };
+      }
       return { rows: [] };
     });
 
-    await expect(getScrapedArchiveFacets()).resolves.toEqual({ topics: ['Astronomy', 'Forensics'], total: 351 });
+    await expect(getScrapedArchiveFacets()).resolves.toEqual({
+      topics: ['Astronomy', 'Forensics'],
+      total: 351,
+      years: [
+        { year: 2019, count: 10 },
+        { year: 2018, count: 5 },
+      ],
+      // 'BC' files count under both divisions
+      divisions: [
+        { division: 'B', count: 5 },
+        { division: 'C', count: 2 },
+      ],
+      withYear: 15,
+      withDivision: 5,
+    });
   });
 });
 
@@ -163,11 +196,12 @@ describe('Test Archive: files for one event', () => {
       return { rows: [] };
     });
 
-    const rows = await getScrapedTestsForEvent('Astronomy', 'hubble');
+    const rows = await getScrapedTestsForEvent('Astronomy', { search: 'hubble', year: 2014, division: 'B' });
 
     const query = findStatement('SELECT * FROM scraped_tests');
     expect(query.args[0]).toBe('Astronomy');
     expect(query.args).toContain('%hubble%');
+    expect(query.sql).toContain('year = ?');
     // Site-relative links from the wiki are resolved so they can be opened
     expect(rows[0].url).toBe('https://scioly.org/w/images/0/0e/x.pdf');
   });

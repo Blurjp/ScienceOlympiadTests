@@ -15,14 +15,24 @@ const CACHE_HEADERS = {
   'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
 };
 
+function parseYear(value: string | null): number | undefined {
+  if (value === null || value.trim() === '') return undefined;
+  const year = Number(value);
+  return Number.isInteger(year) ? year : undefined;
+}
+
+function parseDivision(value: string | null): 'B' | 'C' | undefined {
+  return value === 'B' || value === 'C' ? value : undefined;
+}
+
 /**
  * GET /api/test-archive — the public PDF archive over scraped_tests.
  *
  *   ?mode=facets
- *       { facets: { topics, total } }
- *   ?mode=events[&search=]
+ *       { facets: { topics, total, years, divisions, withYear, withDivision } }
+ *   ?mode=events[&search=&year=&division=B|C]
  *       { events: [{ topic, total, tests, keys, sheets, other }] }
- *   ?mode=entries&topic=<event>[&search=]
+ *   ?mode=entries&topic=<event>[&search=&year=&division=B|C]
  *       { entries: ScrapedTest[] }   (absolute URLs)
  *   ?mode=entry&id=<scrapedTestId>
  *       { entry: ScrapedTest }
@@ -34,7 +44,11 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const mode = searchParams.get('mode') || 'events';
-    const search = searchParams.get('search')?.trim() || undefined;
+    const filters = {
+      search: searchParams.get('search')?.trim() || undefined,
+      year: parseYear(searchParams.get('year')),
+      division: parseDivision(searchParams.get('division')),
+    };
 
     if (mode === 'facets') {
       const facets = await getScrapedArchiveFacets();
@@ -54,11 +68,11 @@ export async function GET(request: NextRequest) {
       if (!topic) {
         return NextResponse.json({ error: 'A topic is required' }, { status: 400 });
       }
-      const entries = await getScrapedTestsForEvent(topic, search);
+      const entries = await getScrapedTestsForEvent(topic, filters);
       return NextResponse.json({ entries }, { headers: CACHE_HEADERS });
     }
 
-    const events = await getScrapedEventGroups(search);
+    const events = await getScrapedEventGroups(filters);
     return NextResponse.json({ events }, { headers: CACHE_HEADERS });
   } catch (error) {
     console.error('Test archive error:', error);
