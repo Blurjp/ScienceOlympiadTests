@@ -33,7 +33,7 @@ explanations and process reports.
 | Streaks | Not mentioned on the pages reviewed | `lib/streaks.ts` |
 | Teams | Rosters, assignments, tryouts | None |
 | Team analytics | A decade of team results | None. We do not have the results data |
-| Test archive | `/test-archive` | The library and `/resources` |
+| Test archive | `/test-archive` | `/test-archive`: "Take online" (faceted public library) and an event-first PDF archive over `scraped_tests` with "Take online" via the URL importer (direct-download hosts) or the PDF parser (scioly.org) |
 | Bookmarks, dark mode, developer API | Yes | None |
 | PDF export and import | Not mentioned on the pages reviewed | Export of questions and answer key; import by URL or PDF |
 

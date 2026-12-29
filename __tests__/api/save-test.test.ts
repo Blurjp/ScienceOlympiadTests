@@ -14,14 +14,28 @@ jest.mock('@/auth', () => ({
 // Mock the database module
 jest.mock('@/lib/database', () => {
   class TestWriteForbiddenError extends Error {}
-  return { saveTest: jest.fn(), TestWriteForbiddenError };
+  return {
+    saveTest: jest.fn(),
+    TestWriteForbiddenError,
+    getScrapedTestById: jest.fn(),
+    applyTestArchiveMetadata: jest.fn(),
+  };
 });
 
-import { saveTest, TestWriteForbiddenError } from '@/lib/database';
+import {
+  saveTest,
+  TestWriteForbiddenError,
+  getScrapedTestById,
+  applyTestArchiveMetadata,
+} from '@/lib/database';
 import { auth } from '@/auth';
 
 const mockSaveTest = saveTest as jest.MockedFunction<typeof saveTest>;
 const mockAuth = auth as jest.MockedFunction<typeof auth>;
+const mockGetScrapedTestById = getScrapedTestById as jest.MockedFunction<typeof getScrapedTestById>;
+const mockApplyTestArchiveMetadata = applyTestArchiveMetadata as jest.MockedFunction<
+  typeof applyTestArchiveMetadata
+>;
 
 const signedIn = { user: { id: 'user-1', email: 'user-1@example.com' } };
 
@@ -208,6 +222,66 @@ describe('POST /api/save-test', () => {
 
       expect(response.status).toBe(500);
       expect(data.error).toBe('An unexpected error occurred');
+    });
+  });
+
+  describe('Test Archive hand-off (scrapedTestId)', () => {
+    const archiveEntry = {
+      id: 42,
+      topic: 'Astronomy',
+      year: 2019,
+      tournament: 'MIT Invitational',
+      division: 'C',
+      testType: 'test' as const,
+      url: 'https://example.com/x.pdf',
+      title: 'Test',
+    };
+
+    test('tags the saved test with the archived file tournament, division, and season', async () => {
+      mockGetScrapedTestById.mockResolvedValue(archiveEntry as never);
+
+      const response = await POST(createMockRequest({ test: validTest, scrapedTestId: 42 }));
+
+      expect(response.status).toBe(200);
+      expect(mockSaveTest).toHaveBeenCalledTimes(1);
+      expect(mockGetScrapedTestById).toHaveBeenCalledWith(42);
+      expect(mockApplyTestArchiveMetadata).toHaveBeenCalledWith('test-1', {
+        tournament: 'MIT Invitational',
+        division: 'C',
+        year: 2019,
+      });
+    });
+
+    test('ignores missing or malformed ids', async () => {
+      await POST(createMockRequest({ test: validTest }));
+      await POST(createMockRequest({ test: validTest, scrapedTestId: 'abc' }));
+      await POST(createMockRequest({ test: validTest, scrapedTestId: -1 }));
+
+      expect(mockGetScrapedTestById).not.toHaveBeenCalled();
+      expect(mockApplyTestArchiveMetadata).not.toHaveBeenCalled();
+      expect(mockSaveTest).toHaveBeenCalledTimes(3);
+    });
+
+    test('an unknown id still saves the test, just without provenance', async () => {
+      mockGetScrapedTestById.mockResolvedValue(null);
+
+      const response = await POST(createMockRequest({ test: validTest, scrapedTestId: 999 }));
+
+      expect(response.status).toBe(200);
+      expect(mockSaveTest).toHaveBeenCalledTimes(1);
+      expect(mockApplyTestArchiveMetadata).not.toHaveBeenCalled();
+    });
+
+    test('a stamping failure never fails the save', async () => {
+      mockGetScrapedTestById.mockResolvedValue(archiveEntry as never);
+      mockApplyTestArchiveMetadata.mockRejectedValue(new Error('boom'));
+
+      const response = await POST(createMockRequest({ test: validTest, scrapedTestId: 42 }));
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.success).toBe(true);
+      expect(data.testId).toBe('test-1');
     });
   });
 });

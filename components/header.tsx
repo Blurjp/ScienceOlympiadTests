@@ -2,7 +2,7 @@ import { auth, signOut } from "@/auth"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { User, LogOut, Upload, Crown, MessageCircle, History } from "lucide-react"
+import { User, LogOut, Upload, Crown, MessageCircle, History, Archive } from "lucide-react"
 import { HomeNavLink, HomeLogo } from "./home-nav-link"
 import { SignOutForm } from "./auth/sign-out-form"
 
@@ -36,6 +36,12 @@ export default async function Header() {
               >
                 Resources
               </Link>
+              <Link
+                href="/test-archive"
+                className="text-gray-700 hover:text-blue-600 transition-colors flex items-center"
+              >
+                Test Archive
+              </Link>
               {session && (
                 <Link
                   href="/import"
@@ -58,6 +64,14 @@ export default async function Header() {
           </div>
 
           <div className="flex items-center space-x-4">
+            {/* Test archive link for small screens (desktop uses the nav above) */}
+            <Link
+              href="/test-archive"
+              aria-label="Test archive of past tournament tests"
+              className="md:hidden text-gray-700 hover:text-blue-600 transition-colors"
+            >
+              <Archive className="w-5 h-5" />
+            </Link>
             {/* Contact link for small screens (desktop uses the nav above) */}
             <Link
               href="/contact"

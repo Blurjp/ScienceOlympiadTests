@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractText } from 'unpdf';
-import { saveTest, getCachedPdfParse, savePdfParseCache, logApiUsage } from '@/lib/database';
+import {
+  saveTest,
+  getCachedPdfParse,
+  savePdfParseCache,
+  logApiUsage,
+  applyTestArchiveMetadata,
+  getScrapedTestById,
+} from '@/lib/database';
 import { PARSING_MODEL, createChatCompletion, computeCostUsd } from '@/lib/openai';
 import { mapDifficultyForDatabase } from '@/lib/difficulty';
 import { safeFetch, UnsafeUrlError } from '@/lib/url-guard';
@@ -8,6 +15,7 @@ import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit
 import { extractGoogleDriveFileId, toGoogleDriveDirectDownload } from '@/lib/google-drive';
 import { normalizeParsedQuestions } from '@/lib/question-parser';
 import { generateId } from '@/lib/utils';
+import { normalizeDivision } from '@/lib/test-archive';
 import { Test, Region } from '@/lib/types';
 import { auth } from '@/auth';
 
@@ -20,6 +28,41 @@ const PDF_PARSE_CACHE_VERSION = 2;
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 export const maxDuration = 300; // 5 minutes for PDF processing (Vercel Pro max)
+
+/**
+ * Test Archive hand-off: when an import was launched from an archived file
+ * (/import?scraped=<id>), copy that file's structured metadata — the
+ * tournament, division, and season recorded for it — onto the saved test.
+ * Only honored when the archived URL matches the requested URL, so an id
+ * cannot label an unrelated import.
+ */
+async function resolveArchiveMetadata(
+  scrapedTestId: number | undefined,
+  url: string
+): Promise<{ tournament?: string; division?: string; year?: number; topic?: string } | null> {
+  if (!scrapedTestId) return null;
+  const entry = await getScrapedTestById(scrapedTestId);
+  if (!entry || entry.url.trim() !== url.trim()) return null;
+  return {
+    tournament: entry.tournament?.trim() || undefined,
+    division: normalizeDivision(entry.division) || undefined,
+    year: entry.year,
+    topic: entry.topic,
+  };
+}
+
+/** Persist the archive fields that saveTest() does not write. */
+async function applyArchiveMetadata(
+  testId: string,
+  archive: Awaited<ReturnType<typeof resolveArchiveMetadata>>
+): Promise<void> {
+  if (!archive) return;
+  await applyTestArchiveMetadata(testId, {
+    tournament: archive.tournament,
+    division: archive.division,
+    year: archive.year,
+  });
+}
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -41,6 +84,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { url } = body;
+    // Optional Test Archive hand-off (see resolveArchiveMetadata)
+    const requestedArchiveId = Number(body.scrapedTestId);
+    const scrapedTestId =
+      Number.isInteger(requestedArchiveId) && requestedArchiveId > 0 ? requestedArchiveId : undefined;
 
     if (!url) {
       return NextResponse.json(
@@ -82,29 +129,36 @@ export async function POST(request: NextRequest) {
     ) {
       // Create test from cached questions
       const metadata = cached.metadata || {};
-      const questions = normalizeParsedQuestions(cached.questions, metadata.topic || 'General');
+      const archive = await resolveArchiveMetadata(scrapedTestId, url);
+      // The archive records the event canonically; prefer it to the parse.
+      const questions = normalizeParsedQuestions(
+        cached.questions,
+        archive?.topic || metadata.topic || 'General'
+      );
 
       const totalPoints = questions.reduce((sum, q) => sum + q.points, 0);
 
       const test: Test = {
         id: generateId(),
-        year: metadata.year || new Date().getFullYear(),
+        year: archive?.year ?? metadata.year ?? new Date().getFullYear(),
         title: metadata.title || `Test from ${pdfUrl.hostname}`,
         description: `Imported from ${url}`,
         difficulty: mapDifficultyForDatabase(metadata.difficulty || 'Regional') as any,
         totalTime: metadata.totalTime || 3600,
         totalPoints,
-        topic: metadata.topic || 'General',
+        topic: archive?.topic || metadata.topic || 'General',
         region: metadata.region as Region | undefined,
         questions,
       };
 
       await saveTest(test, url, undefined, userId);
+      await applyArchiveMetadata(test.id, archive);
 
       return NextResponse.json({
         success: true,
         test,
         fromCache: true,
+        source: archive ?? undefined,
         questionsFound: questions.length,
         sourceUrl: url,
         message: 'Test imported from cached parse results',
@@ -441,7 +495,12 @@ IMPORTANT: You MUST include every numbered item (1, 2, 3...), lettered item (a, 
     }
 
     // Create question objects
-    const questions = normalizeParsedQuestions(questionsData, metadata.topic || 'General');
+    const archive = await resolveArchiveMetadata(scrapedTestId, url);
+    // The archive records the event canonically; prefer it to the parse.
+    const questions = normalizeParsedQuestions(
+      questionsData,
+      archive?.topic || metadata.topic || 'General'
+    );
 
     // Save to cache for future use
     await savePdfParseCache(url, questions, metadata, numPages);
@@ -451,18 +510,19 @@ IMPORTANT: You MUST include every numbered item (1, 2, 3...), lettered item (a, 
 
     const test: Test = {
       id: generateId(),
-      year: metadata.year || new Date().getFullYear(),
+      year: archive?.year ?? metadata.year ?? new Date().getFullYear(),
       title: metadata.title || `Test from ${pdfUrl.hostname}`,
       description: `Imported from ${url}`,
       difficulty: mapDifficultyForDatabase(metadata.difficulty || 'Regional') as any,
       totalTime: 3600,
       totalPoints,
-      topic: metadata.topic || 'General',
+      topic: archive?.topic || metadata.topic || 'General',
       questions,
     };
 
     // Save to database
     await saveTest(test, url, undefined, userId);
+    await applyArchiveMetadata(test.id, archive);
 
     // Log successful usage
     await logApiUsage({
@@ -483,6 +543,7 @@ IMPORTANT: You MUST include every numbered item (1, 2, 3...), lettered item (a, 
       success: true,
       test,
       fromCache: false,
+      source: archive ?? undefined,
       pages: numPages,
       questionsFound: questions.length,
       sourceUrl: url,

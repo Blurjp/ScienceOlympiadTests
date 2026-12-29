@@ -56,6 +56,10 @@ export interface TestSummary {
   indexable?: boolean;
   /** Whether the test is in the public library. Sharing is for private tests. */
   isPublic?: boolean;
+  /** Division the test targets: 'B', 'C', or 'BC' (both). Absent when unknown. */
+  division?: string;
+  /** Tournament a past exam came from (Test Archive imports). */
+  tournament?: string;
 }
 
 export interface UserAnswer {

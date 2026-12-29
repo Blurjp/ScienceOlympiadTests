@@ -8,11 +8,18 @@ import {
   getAvailableYears,
   getAvailableTopics,
   getAvailableRegions,
+  getPublicTestFacets,
   searchTests,
   searchTestSummaries,
 } from '@/lib/database';
 
 export const dynamic = 'force-dynamic';
+
+// Public-only listings are the same for every visitor, so the CDN may hold
+// them briefly. Viewer-dependent listings (below) stay private/no-store.
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
 
 export async function GET(request: NextRequest) {
   try {
@@ -23,6 +30,12 @@ export async function GET(request: NextRequest) {
     const mine = searchParams.get('mine') === '1';
     const summary = searchParams.get('summary') === '1';
     const action = searchParams.get('action');
+    // Test Archive filters. `scope=public` restricts the listing to the
+    // shared library regardless of who is asking.
+    const scope = searchParams.get('scope');
+    const division = searchParams.get('division');
+    const difficulty = searchParams.get('difficulty')?.trim() || undefined;
+    const tournament = searchParams.get('tournament')?.trim() || undefined;
 
     // Get available years
     if (action === 'years') {
@@ -40,6 +53,26 @@ export async function GET(request: NextRequest) {
     if (action === 'regions') {
       const regions = await getAvailableRegions();
       return NextResponse.json({ regions });
+    }
+
+    // Filter options for the Test Archive's "Take online" tab
+    if (action === 'facets') {
+      const facets = await getPublicTestFacets();
+      return NextResponse.json({ facets }, { headers: PUBLIC_CACHE_HEADERS });
+    }
+
+    // Public-library listing for the Test Archive: identical for everyone,
+    // so it skips the session lookup and may be cached.
+    if (scope === 'public' && summary) {
+      const tests = await searchTestSummaries({
+        topic: topic || undefined,
+        year: year ? parseInt(year) : undefined,
+        search,
+        division: division || undefined,
+        difficulty,
+        tournament,
+      });
+      return NextResponse.json({ tests }, { headers: PUBLIC_CACHE_HEADERS });
     }
 
     // "Only my tests" requires a signed-in user; resolve the viewer for all

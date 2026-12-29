@@ -18,6 +18,7 @@ jest.mock('@/lib/database', () => ({
   getAvailableYears: jest.fn(),
   getAvailableTopics: jest.fn(),
   getAvailableRegions: jest.fn(),
+  getPublicTestFacets: jest.fn(),
   searchTests: jest.fn(),
   searchTestSummaries: jest.fn(),
 }));
@@ -31,6 +32,7 @@ import {
   getAvailableYears,
   getAvailableTopics,
   getAvailableRegions,
+  getPublicTestFacets,
   searchTests,
   searchTestSummaries,
 } from '@/lib/database';
@@ -43,6 +45,7 @@ const mockGetTestsByYearAndTopic = getTestsByYearAndTopic as jest.MockedFunction
 const mockGetAvailableYears = getAvailableYears as jest.MockedFunction<typeof getAvailableYears>;
 const mockGetAvailableTopics = getAvailableTopics as jest.MockedFunction<typeof getAvailableTopics>;
 const mockGetAvailableRegions = getAvailableRegions as jest.MockedFunction<typeof getAvailableRegions>;
+const mockGetPublicTestFacets = getPublicTestFacets as jest.MockedFunction<typeof getPublicTestFacets>;
 const mockSearchTests = searchTests as jest.MockedFunction<typeof searchTests>;
 const mockSearchTestSummaries = searchTestSummaries as jest.MockedFunction<typeof searchTestSummaries>;
 
@@ -259,6 +262,59 @@ describe('GET /api/tests', () => {
       expect(response.status).toBe(200);
       expect(data.regions).toEqual(regions);
       expect(mockGetAvailableRegions).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('action=facets (Test Archive)', () => {
+    test('returns public-library facets with cacheable headers', async () => {
+      const facets = { years: [2023, 2022], topics: ['Astronomy'], divisions: ['B', 'C'], difficulties: ['Easy'] };
+      mockGetPublicTestFacets.mockResolvedValue(facets as any);
+
+      const request = new NextRequest('http://localhost:3000/api/tests?action=facets');
+      const response = await GET(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.facets).toEqual(facets);
+      expect(response.headers.get('cache-control')).toContain('public');
+    });
+  });
+
+  describe('scope=public (Test Archive "Take online")', () => {
+    test('lists the public library without a session lookup and may be cached', async () => {
+      const summaries = [{ id: 'test-1', title: 'Astronomy Test', questionCount: 25 }];
+      mockSearchTestSummaries.mockResolvedValue(summaries as any);
+
+      const request = new NextRequest(
+        'http://localhost:3000/api/tests?summary=1&scope=public&division=C&difficulty=Easy&tournament=MIT%20Invitational&year=2019&topic=Astronomy'
+      );
+      const response = await GET(request);
+      const data = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(data.tests).toEqual(summaries);
+      expect(response.headers.get('cache-control')).toContain('public');
+      // Same answer for everyone: no viewer, so no private rows can leak in
+      expect(mockAuth).not.toHaveBeenCalled();
+      expect(mockSearchTestSummaries).toHaveBeenCalledWith({
+        topic: 'Astronomy',
+        year: 2019,
+        search: undefined,
+        division: 'C',
+        difficulty: 'Easy',
+        tournament: 'MIT Invitational',
+      });
+    });
+
+    test('scope=public without summary=1 keeps the viewer-aware behavior', async () => {
+      mockAuth.mockResolvedValue(null as any);
+      mockGetAllTests.mockResolvedValue(sampleTests as any);
+
+      const request = new NextRequest('http://localhost:3000/api/tests?scope=public');
+      const response = await GET(request);
+
+      expect(response.status).toBe(200);
+      expect(mockGetAllTests).toHaveBeenCalledTimes(1);
     });
   });
 

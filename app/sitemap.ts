@@ -20,6 +20,7 @@ const LEGAL_UPDATED = new Date('2026-10-16'); // privacy/terms
 const IMPORT_LANDING_UPDATED = new Date('2026-10-31');
 const SEASON_2027_UPDATED = new Date('2026-10-31'); // 2027 events list page
 const RESOURCES_UPDATED = new Date('2026-11-17'); // past test resources page
+const TEST_ARCHIVE_UPDATED = new Date('2026-12-28'); // test archive page
 
 // Per-test pages: only tests with the admin-set `indexable` flag (one per
 // event x difficulty, >=10 questions, human-checked) are indexed, so the
@@ -55,6 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     { url: `${base}/import`, lastModified: IMPORT_LANDING_UPDATED, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${base}/events/2027`, lastModified: SEASON_2027_UPDATED, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${base}/test-archive`, lastModified: TEST_ARCHIVE_UPDATED, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${base}/about`, lastModified: GUIDES_UPDATED, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${base}/resources`, lastModified: RESOURCES_UPDATED, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${base}/contact`, lastModified: CONTACT_UPDATED, changeFrequency: 'monthly', priority: 0.6 },

@@ -38,6 +38,8 @@ The Science Olympiad Tests app now uses SQLite database for persistent storage o
 - `source_url` (TEXT, optional)
 - `pdf_path` (TEXT, optional)
 - `is_public` (BOOLEAN, default true)
+- `tournament` (TEXT, optional) — competition a past exam came from; set on Test Archive imports
+- `division` (TEXT, optional: B/C/BC) — backfilled from the 2027 roster on startup
 - `created_at`, `updated_at` (DATETIME)
 
 **questions**

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Archive,
   ArrowLeft,
   Download,
   Link as LinkIcon,
@@ -20,6 +21,11 @@ import {
   Upload,
 } from 'lucide-react';
 import Link from 'next/link';
+import {
+  buildStartTestHref,
+  divisionLabel,
+  type ArchiveEntry,
+} from '@/lib/test-archive';
 
 export default function ImportPage() {
   const router = useRouter();
@@ -35,8 +41,43 @@ export default function ImportPage() {
     fromCache?: boolean;
   } | null>(null);
 
-  const handleImport = async () => {
-    if (!url.trim()) return;
+  // Test Archive hand-off: /import?scraped=<id> pre-fills the archived
+  // file's URL and starts the import as soon as the visitor is signed in.
+  const [archiveEntry, setArchiveEntry] = useState<ArchiveEntry | null>(null);
+  const archiveAutoStartedRef = useRef(false);
+
+  useEffect(() => {
+    const scraped = new URLSearchParams(window.location.search).get('scraped');
+    if (!scraped) return;
+    let cancelled = false;
+    // The URL comes from the server, keyed by id, so the query string is
+    // never trusted on its own.
+    fetch(`/api/test-archive?mode=entry&id=${encodeURIComponent(scraped)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Archive entry not found');
+        const data = await response.json();
+        return data.entry as ArchiveEntry;
+      })
+      .then((entry) => {
+        if (cancelled) return;
+        setArchiveEntry(entry);
+        setUrl(entry.url);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResult({
+          success: false,
+          message: 'That archive entry could not be found. It may have been removed.',
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleImport = async (overrideUrl?: string, scrapedTestId?: number) => {
+    const targetUrl = (overrideUrl ?? url).trim();
+    if (!targetUrl) return;
 
     setIsLoading(true);
     setResult(null);
@@ -45,7 +86,12 @@ export default function ImportPage() {
       const response = await fetch('/api/download-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({
+          url: targetUrl,
+          // Lets the server tag the saved test with the archived file's
+          // tournament, division, and season
+          ...(scrapedTestId ? { scrapedTestId } : {}),
+        }),
       });
 
       const data = await response.json();
@@ -75,15 +121,49 @@ export default function ImportPage() {
     }
   };
 
+  // "Take online" from the archive is an explicit request: once the session
+  // resolves, run the import without a second click.
+  useEffect(() => {
+    if (status !== 'authenticated' || !archiveEntry || archiveAutoStartedRef.current) return;
+    archiveAutoStartedRef.current = true;
+    void handleImport(archiveEntry.url, archiveEntry.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, archiveEntry]);
+
+  // Coming back from sign-in must land on the same archive entry, not the bare form
+  const signInHref = archiveEntry
+    ? `/api/auth/signin?callbackUrl=${encodeURIComponent(`/import?scraped=${archiveEntry.id}`)}`
+    : '/api/auth/signin?callbackUrl=/import';
+
   const handleStartTest = () => {
-    if (result?.testId) {
-      router.push('/');
-    }
+    if (!result?.testId) return;
+    // An archive import is a test the visitor just asked to take: open it
+    router.push(archiveEntry ? buildStartTestHref(result.testId) : '/');
   };
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="mx-auto max-w-2xl px-4">
+        {archiveEntry && (
+          <div className="mb-6 flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+            <Archive className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
+            <div>
+              <p className="font-medium">
+                From the test archive
+                {archiveEntry.tournament ? `: ${archiveEntry.tournament}` : ''}
+                {archiveEntry.year ? ` ${archiveEntry.year}` : ''}
+              </p>
+              <p className="text-blue-700">
+                {[archiveEntry.title || archiveEntry.topic, divisionLabel(archiveEntry.division)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <p className="mt-1 text-blue-700">
+                The PDF is turned into a private, timed practice test. It is not added to the public library.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="mb-6">
           <Link href="/">
             <Button variant="ghost" className="mb-4">
@@ -139,8 +219,8 @@ export default function ImportPage() {
             </Card>
 
             <div className="flex flex-wrap gap-3">
-              <Button onClick={() => router.push('/api/auth/signin?callbackUrl=/import')}>
-                Sign in to import a test
+              <Button onClick={() => router.push(signInHref)}>
+                {archiveEntry ? 'Sign in to take this test' : 'Sign in to import a test'}
               </Button>
               <Link href="/pdf-parser">
                 <Button variant="outline" className="gap-2">
@@ -182,7 +262,7 @@ export default function ImportPage() {
                   className="flex-1"
                 />
                 <Button
-                  onClick={handleImport}
+                  onClick={() => handleImport()}
                   disabled={!url.trim() || isLoading}
                   className="gap-2"
                 >
@@ -254,7 +334,7 @@ export default function ImportPage() {
                         className="mt-3 gap-2"
                         size="sm"
                       >
-                        Go to Tests
+                        {archiveEntry ? 'Start test' : 'Go to Tests'}
                         <ExternalLink className="h-4 w-4" />
                       </Button>
                     )}

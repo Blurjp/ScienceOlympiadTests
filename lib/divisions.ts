@@ -101,3 +101,12 @@ export const DIVISION_C_2027: { category: string; events: string[] }[] = [
     events: ['Codebusters', 'Engineering CAD', 'Experimental Design', 'Ping Pong Parachute', 'Protein Modeling'],
   },
 ];
+
+/** Events a division filter should match: its own events plus events that
+ * run in both divisions. Used to translate a Division B/C filter into a
+ * topic list for rows that predate the per-test division column. */
+export function topicsForDivision(division: 'B' | 'C'): string[] {
+  return Object.entries(SEASON_2027_DIVISIONS)
+    .filter(([, d]) => d === division || d === 'BC')
+    .map(([topic]) => topic);
+}

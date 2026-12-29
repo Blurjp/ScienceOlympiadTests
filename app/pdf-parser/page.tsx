@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Question, Test, Difficulty } from '@/lib/types';
 import { PDFUploader } from '@/components/scioly/pdf-uploader';
 import { TestViewer } from '@/components/scioly/test-viewer';
@@ -11,16 +11,46 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { generateId } from '@/lib/utils';
-import { ArrowLeft, Save, FileText, Edit3, Play, Sparkles } from 'lucide-react';
+import { ArrowLeft, Save, FileText, Edit3, Play, Sparkles, Archive, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { archiveFileName, buildStartTestHref, type ArchiveEntry } from '@/lib/test-archive';
 
 /** Keep the previous value while a numeric field is being retyped ("" would parse to NaN). */
 const toWholeNumber = (input: string, fallback: number) => {
   const value = Number(input);
   return Number.isFinite(value) && value > 0 ? Math.round(value) : fallback;
 };
+
+/** Shown when the parser was opened from the Test Archive. scioly.org only
+ * serves files to a browser, so the student downloads the PDF and uploads
+ * it here; the entry is what links the upload back to the archive. */
+function ArchiveHandoffBanner({ entry }: { entry: ArchiveEntry }) {
+  const name = archiveFileName(entry);
+  return (
+    <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+      <p className="flex items-center gap-2 font-medium">
+        <Archive className="h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
+        From the test archive{name ? `: ${name}` : ''}
+      </p>
+      <p className="mt-1 text-blue-700">
+        {entry.topic}
+        {entry.year ? ` · ${entry.year}` : ''}. Open the PDF in a new tab, download it, then upload the
+        file here to take it as a timed, scored test.
+      </p>
+      <a
+        href={entry.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2 inline-flex items-center gap-1 font-medium text-blue-800 underline hover:text-blue-900"
+      >
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        Open the PDF
+      </a>
+    </div>
+  );
+}
 
 export default function PDFParserPage() {
   const router = useRouter();
@@ -39,6 +69,31 @@ export default function PDFParserPage() {
   });
   const [showRawText, setShowRawText] = useState(false);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+
+  // Test Archive hand-off: /pdf-parser?scraped=<id>. The archived file's event
+  // is trusted over the LLM's guess, and the id travels with the save so the
+  // test is tagged with the file's tournament, division, and season.
+  const [archiveEntry, setArchiveEntry] = useState<ArchiveEntry | null>(null);
+  useEffect(() => {
+    const scraped = new URLSearchParams(window.location.search).get('scraped');
+    if (!scraped) return;
+    let cancelled = false;
+    fetch(`/api/test-archive?mode=entry&id=${encodeURIComponent(scraped)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Archive entry not found');
+        const data = await response.json();
+        return data.entry as ArchiveEntry;
+      })
+      .then((entry) => {
+        if (!cancelled) setArchiveEntry(entry);
+      })
+      .catch(() => {
+        // The parser works without the hand-off
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleQuestionsExtracted = (questions: Question[], text: string, testInfo?: {
     title: string | null;
@@ -62,16 +117,20 @@ export default function PDFParserPage() {
         .join(' ');
     };
 
-    const autoTitle = testInfo?.title || (fileName ? generateTitleFromFileName(fileName) : '');
-    const autoTopic = testInfo?.topic || '';
+    // The archive records the event canonically; prefer it to the parse
+    const archiveName = archiveEntry ? archiveFileName(archiveEntry) : '';
+    const autoTitle = archiveName || testInfo?.title || (fileName ? generateTitleFromFileName(fileName) : '');
+    const autoTopic = archiveEntry?.topic || testInfo?.topic || '';
 
     setTestMetadata(prev => ({
       ...prev,
       title: autoTitle || prev.title,
       topic: autoTopic || prev.topic,
-      year: testInfo?.year || prev.year,
+      year: archiveEntry?.year || testInfo?.year || prev.year,
       difficulty: (testInfo?.difficulty as Difficulty) || prev.difficulty,
-      description: autoTitle ? `Parsed from uploaded PDF` : prev.description,
+      description: archiveName
+        ? `From the test archive: ${archiveName}`
+        : autoTitle ? `Parsed from uploaded PDF` : prev.description,
     }));
   };
 
@@ -98,7 +157,12 @@ export default function PDFParserPage() {
     // could never be found again.
     if (sessionStatus !== 'authenticated') {
       alert('Sign in to save tests to your library.');
-      router.push('/api/auth/signin');
+      // Come back to the same archive entry, not the bare parser
+      router.push(
+        archiveEntry
+          ? `/api/auth/signin?callbackUrl=${encodeURIComponent(`/pdf-parser?scraped=${archiveEntry.id}`)}`
+          : '/api/auth/signin'
+      );
       return;
     }
 
@@ -129,14 +193,17 @@ export default function PDFParserPage() {
       const response = await fetch('/api/save-test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ test }),
+        // The archive id lets the server tag the saved test with the
+        // archived file's tournament, division, and season
+        body: JSON.stringify({ test, ...(archiveEntry ? { scrapedTestId: archiveEntry.id } : {}) }),
       });
 
       const result = await response.json();
 
       if (response.ok && result.success) {
         alert('Test saved to library!');
-        window.location.href = '/';
+        // An archive upload is a test the student just asked to take: open it
+        window.location.href = archiveEntry ? buildStartTestHref(test.id) : '/';
       } else {
         alert('Failed to save test: ' + (result.error || 'Unknown error'));
         savingRef.current = false;
@@ -216,6 +283,8 @@ export default function PDFParserPage() {
             </p>
           </div>
 
+          {archiveEntry && <ArchiveHandoffBanner entry={archiveEntry} />}
+
           <PDFUploader onQuestionsExtracted={handleQuestionsExtracted} />
         </div>
       </div>
@@ -237,6 +306,8 @@ export default function PDFParserPage() {
             Review and edit the extracted questions before saving to your library
           </p>
         </div>
+
+        {archiveEntry && <ArchiveHandoffBanner entry={archiveEntry} />}
 
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Sidebar - Test Metadata */}

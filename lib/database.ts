@@ -5,10 +5,43 @@ import { normalizeTopic } from './topic-utils';
 import { mapDifficultyForDatabase } from './difficulty';
 import { computeStreaks, type StreakStats } from './streaks';
 import { QUESTION_REPORT_REASONS, type QuestionReportReason } from './question-reports';
+import { SEASON_2027_DIVISIONS, topicsForDivision } from './divisions';
+import {
+  normalizeDivision,
+  resolveArchiveUrl,
+  type ArchiveDivision,
+  type OnlineTestFacets,
+  type ScrapedArchiveFacets,
+  type ScrapedEventGroup,
+} from './test-archive';
 
 let db: Client | null = null;
 let initialized = false;
 let initPromise: Promise<void> | null = null;
+
+/** Fill tests.division from the current season's roster for rows that
+ * predate the column or were inserted without one. Idempotent, and one
+ * cheap SELECT per cold start once everything is filled. */
+async function backfillTestDivisions(database: Client): Promise<void> {
+  try {
+    const pending = await database.execute('SELECT DISTINCT topic FROM tests WHERE division IS NULL');
+    for (const row of pending.rows) {
+      const topic = (row as { topic?: string | null }).topic;
+      if (!topic) continue;
+      const division = SEASON_2027_DIVISIONS[topic];
+      // 'past' (off the current slate) and unknown events stay untagged
+      if (division !== 'B' && division !== 'C' && division !== 'BC') continue;
+      await database.execute({
+        sql: 'UPDATE tests SET division = ? WHERE division IS NULL AND topic = ?',
+        args: [division, topic],
+      });
+    }
+  } catch (error) {
+    // Another instance may have added the column first; those rows simply
+    // get tagged on the next start.
+    console.error('Failed to backfill test divisions:', error);
+  }
+}
 
 function getClient(): Client {
   if (!db) {
@@ -115,6 +148,21 @@ async function doInitializeDatabase() {
   } catch (e) {
     // Column already exists, ignore
   }
+
+  // Test Archive facets: `tournament` names the competition a past exam
+  // came from and `division` is 'B', 'C', or 'BC'. Both stay NULL for
+  // AI-generated tests and rows that predate the columns.
+  try {
+    await database.execute(`ALTER TABLE tests ADD COLUMN tournament TEXT`);
+  } catch (e) {
+    // Column already exists, ignore
+  }
+  try {
+    await database.execute(`ALTER TABLE tests ADD COLUMN division TEXT`);
+  } catch (e) {
+    // Column already exists, ignore
+  }
+  await backfillTestDivisions(database);
 
   // Add subscription columns to users table if they don't exist
   try {
@@ -715,6 +763,8 @@ async function loadTestSummaries(
     updatedAt: test.updated_at ?? undefined,
     indexable: Boolean(test.indexable),
     isPublic: Boolean(test.is_public),
+    division: test.division || undefined,
+    tournament: test.tournament || undefined,
   }));
 }
 
@@ -963,6 +1013,13 @@ export interface TestFilters {
   search?: string;
   userId?: string;
   viewerId?: string;
+  /** 'B' or 'C'. Matches rows tagged with that division, 'BC' rows, and
+   * untagged rows whose event runs in that division this season. */
+  division?: string;
+  /** Exact stored difficulty ('Easy' | 'Medium' | 'Hard' or a legacy level). */
+  difficulty?: string;
+  /** Tournament a past exam came from (Test Archive imports). */
+  tournament?: string;
 }
 
 function buildTestFilterClause(filters: TestFilters): { whereClause: string; args: any[] } {
@@ -988,6 +1045,27 @@ function buildTestFilterClause(filters: TestFilters): { whereClause: string; arg
   if (filters.year) {
     conditions.push('year = ?');
     args.push(filters.year);
+  }
+  if (filters.division === 'B' || filters.division === 'C') {
+    // Untagged rows are matched through the event roster so legacy data
+    // still filters correctly.
+    const topics = topicsForDivision(filters.division);
+    if (topics.length > 0) {
+      const placeholders = topics.map(() => '?').join(', ');
+      conditions.push(`(division IN (?, 'BC') OR (division IS NULL AND topic IN (${placeholders})))`);
+      args.push(filters.division, ...topics);
+    } else {
+      conditions.push("division IN (?, 'BC')");
+      args.push(filters.division);
+    }
+  }
+  if (filters.difficulty) {
+    conditions.push('difficulty = ?');
+    args.push(filters.difficulty);
+  }
+  if (filters.tournament) {
+    conditions.push('tournament = ?');
+    args.push(filters.tournament);
   }
   if (filters.search) {
     // Escape LIKE wildcards in user input so "%"/"_" match literally
@@ -1227,6 +1305,43 @@ export async function getAvailableRegions(): Promise<string[]> {
   const database = await getDatabase();
   const result = await database.execute('SELECT DISTINCT region FROM tests WHERE is_public = 1 AND region IS NOT NULL ORDER BY region');
   return result.rows.map((r: any) => r.region);
+}
+
+// Facets for the Test Archive's "Take online" tab: the distinct seasons,
+// events, divisions, and difficulty labels across the public library. Public
+// rows only, so private imports never leak through the filter options.
+export async function getPublicTestFacets(): Promise<OnlineTestFacets> {
+  const database = await getDatabase();
+  const [years, topics, divisions, difficulties] = await Promise.all([
+    database.execute('SELECT DISTINCT year FROM tests WHERE is_public = 1 AND year IS NOT NULL ORDER BY year DESC'),
+    database.execute('SELECT DISTINCT topic FROM tests WHERE is_public = 1 ORDER BY topic'),
+    database.execute('SELECT DISTINCT division FROM tests WHERE is_public = 1 AND division IS NOT NULL'),
+    database.execute(`
+      SELECT DISTINCT difficulty FROM tests
+      WHERE is_public = 1 AND difficulty IS NOT NULL
+      ORDER BY CASE difficulty
+        WHEN 'Invitational' THEN 1 WHEN 'Easy' THEN 1
+        WHEN 'Regional' THEN 2 WHEN 'Medium' THEN 2
+        WHEN 'State' THEN 3
+        WHEN 'Hard' THEN 4 WHEN 'National' THEN 4
+        ELSE 5 END
+    `),
+  ]);
+
+  // 'BC' rows belong to both divisions
+  const divisionSet = new Set<ArchiveDivision>();
+  for (const row of divisions.rows) {
+    const division = normalizeDivision((row as { division?: string | null }).division);
+    if (division === 'B' || division === 'BC') divisionSet.add('B');
+    if (division === 'C' || division === 'BC') divisionSet.add('C');
+  }
+
+  return {
+    years: years.rows.map((r: any) => r.year),
+    topics: topics.rows.map((r: any) => r.topic),
+    divisions: Array.from(divisionSet).sort(),
+    difficulties: difficulties.rows.map((r: any) => r.difficulty),
+  };
 }
 
 export async function deleteTest(testId: string) {
@@ -2366,19 +2481,7 @@ export async function getUnparsedScrapedTests(limit: number = 10): Promise<Scrap
     args: [limit]
   });
 
-  return result.rows.map((r: any) => ({
-    id: r.id,
-    topic: r.topic,
-    year: r.year,
-    tournament: r.tournament,
-    division: r.division,
-    testType: r.test_type,
-    url: r.url,
-    title: r.title,
-    parsed: Boolean(r.parsed),
-    parsedAt: r.parsed_at,
-    questionCount: r.question_count,
-  }));
+  return result.rows.map((r: any) => rowToScrapedTest(r));
 }
 
 // Get scraped test stats
@@ -2483,6 +2586,152 @@ export function parseSourceId(sourceId: string): { topic: string; level: 'Invita
 
 // Get available exam sources dynamically from scraped_tests table
 // Filtered to Division C only (or NULL for backwards compatibility)
+// ---------------------------------------------------------------------------
+// Test Archive: the public PDF archive over scraped_tests
+// ---------------------------------------------------------------------------
+
+function rowToScrapedTest(r: any): ScrapedTest {
+  return {
+    id: r.id,
+    topic: r.topic,
+    year: r.year,
+    tournament: r.tournament,
+    division: r.division,
+    testType: r.test_type,
+    url: resolveArchiveUrl(r.url),
+    title: r.title,
+    parsed: Boolean(r.parsed),
+    parsedAt: r.parsed_at,
+    questionCount: r.question_count,
+  };
+}
+
+// WHERE fragment for the archive's search box. It matches the link text,
+// the event, and the stored URL: the descriptive part of an archived file
+// (tournament, season, division) usually lives in its file name, which is
+// the last segment of the URL.
+function buildScrapedSearchClause(search?: string): { whereClause: string; args: any[] } {
+  if (!search) return { whereClause: '', args: [] };
+  // Escape LIKE wildcards in user input so "%"/"_" match literally
+  const pattern = `%${search.replace(/([%_\\])/g, '\\$1')}%`;
+  return {
+    whereClause: "(title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\')",
+    args: [pattern, pattern, pattern],
+  };
+}
+
+/** Per-event counts for the archive's event grid. With `search` the counts
+ * are of matching files, so the grid narrows with the query. */
+export async function getScrapedEventGroups(search?: string): Promise<ScrapedEventGroup[]> {
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+  const { whereClause, args } = buildScrapedSearchClause(search);
+
+  const result = await database.execute({
+    sql: `
+      SELECT topic,
+             COUNT(*) AS total,
+             SUM(CASE WHEN test_type = 'test' THEN 1 ELSE 0 END) AS test_count,
+             SUM(CASE WHEN test_type = 'key' THEN 1 ELSE 0 END) AS key_count,
+             SUM(CASE WHEN test_type = 'answer_sheet' THEN 1 ELSE 0 END) AS sheet_count,
+             SUM(CASE WHEN test_type = 'unknown' OR test_type IS NULL THEN 1 ELSE 0 END) AS other_count
+      FROM scraped_tests
+      ${whereClause}
+      GROUP BY topic
+      ORDER BY topic
+    `,
+    args,
+  });
+
+  return (result.rows as any[]).map((r) => ({
+    topic: r.topic,
+    total: r.total ?? 0,
+    tests: r.test_count ?? 0,
+    keys: r.key_count ?? 0,
+    sheets: r.sheet_count ?? 0,
+    other: r.other_count ?? 0,
+  }));
+}
+
+/** Archived files for one event, ordered by type then file name. */
+export async function getScrapedTestsForEvent(topic: string, search?: string): Promise<ScrapedTest[]> {
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+  const { whereClause, args } = buildScrapedSearchClause(search);
+  const extraConditions = whereClause ? `AND ${whereClause}` : '';
+
+  const result = await database.execute({
+    sql: `
+      SELECT * FROM scraped_tests
+      WHERE topic = ?
+      ${extraConditions}
+      ORDER BY test_type, url
+    `,
+    args: [topic, ...args],
+  });
+
+  return (result.rows as any[]).map(rowToScrapedTest);
+}
+
+/** Archive-wide facts for the page header: how many files, across how many
+ * events. Nothing here is faceted by season or division because the source
+ * data rarely records either. */
+export async function getScrapedArchiveFacets(): Promise<ScrapedArchiveFacets> {
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+
+  const result = await database.execute('SELECT topic, COUNT(*) AS total FROM scraped_tests GROUP BY topic');
+  const rows = result.rows as any[];
+  return {
+    topics: rows.map((r) => r.topic).filter(Boolean).sort(),
+    total: rows.reduce((sum, r) => sum + (r.total ?? 0), 0),
+  };
+}
+
+/** One archived file by id (the /import hand-off resolves its URL here so
+ * the query string is never trusted on its own). */
+export async function getScrapedTestById(id: number): Promise<ScrapedTest | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+
+  const result = await database.execute({
+    sql: 'SELECT * FROM scraped_tests WHERE id = ?',
+    args: [id],
+  });
+  const row = result.rows[0];
+  return row ? rowToScrapedTest(row) : null;
+}
+
+/** Stamp archive provenance (tournament, division, season) onto a test that
+ * was just imported from an archived file. */
+export async function applyTestArchiveMetadata(
+  testId: string,
+  metadata: { tournament?: string; division?: string; year?: number }
+): Promise<void> {
+  const sets: string[] = [];
+  const args: any[] = [];
+  if (metadata.tournament) {
+    sets.push('tournament = ?');
+    args.push(metadata.tournament);
+  }
+  if (metadata.division) {
+    sets.push('division = ?');
+    args.push(metadata.division);
+  }
+  if (typeof metadata.year === 'number') {
+    sets.push('year = ?');
+    args.push(metadata.year);
+  }
+  if (sets.length === 0) return;
+
+  const database = await getDatabase();
+  await database.execute({
+    sql: `UPDATE tests SET ${sets.join(', ')} WHERE id = ?`,
+    args: [...args, testId],
+  });
+}
+
 export async function getAvailableExamSources(): Promise<DynamicExamSource[]> {
   const database = await getDatabase();
   await initializeScrapedTestsTable();
