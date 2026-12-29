@@ -2724,9 +2724,10 @@ export interface ScrapedArchiveFilters {
 }
 
 // WHERE builder shared by the public archive queries. The search matches the
-// link text, the event, and the stored URL: the descriptive part of an
-// archived file (tournament, season, division) usually lives in its file name,
-// which is the last segment of the URL.
+// link text, the event, the tournament recorded for the file, and the stored
+// URL: the descriptive part of an archived file usually lives in its file
+// name, the last segment of the URL, while a tournament read off the page's
+// link text or headings is only in its column.
 function buildScrapedArchiveFilterClause(
   filters: ScrapedArchiveFilters
 ): { whereClause: string; args: any[] } {
@@ -2737,9 +2738,9 @@ function buildScrapedArchiveFilterClause(
     // Escape LIKE wildcards in user input so "%"/"_" match literally
     const pattern = `%${filters.search.replace(/([%_\\])/g, '\\$1')}%`;
     conditions.push(
-      "(title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\')"
+      "(title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\' OR tournament LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\')"
     );
-    args.push(pattern, pattern, pattern);
+    args.push(pattern, pattern, pattern, pattern);
   }
   if (filters.year !== undefined) {
     conditions.push('year = ?');

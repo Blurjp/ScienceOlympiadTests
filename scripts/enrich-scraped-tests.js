@@ -169,7 +169,9 @@ const FIELDS = ['year', 'tournament', 'division'];
       return;
     }
 
-    // --- write: back up every row that will change, then apply atomically -----
+    // --- write: back up, then fill in chunks -------------------------------
+    // Each chunk is one atomic batch; a chunk that fails leaves earlier
+    // chunks applied, which a re-run (fill-only, idempotent) completes.
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(process.cwd(), `scraped-tests-backup-${stamp}.json`);
     fs.writeFileSync(
@@ -179,11 +181,12 @@ const FIELDS = ['year', 'tournament', 'division'];
     console.log(`\nbackup of all ${rows.length} rows written to ${backupPath}`);
 
     const statements = updates.map((u) => ({
-      // Fill only: a NULL never replaces a recorded value
+      // Fill only, decided at write time: a value recorded since the SELECT
+      // (an admin re-scrape, say) wins over the one this run inferred.
       sql: `UPDATE scraped_tests SET
-              year = COALESCE(?, year),
-              tournament = COALESCE(?, tournament),
-              division = COALESCE(?, division)
+              year = COALESCE(year, ?),
+              tournament = COALESCE(tournament, ?),
+              division = COALESCE(division, ?)
             WHERE id = ?`,
       args: [u.year ?? null, u.tournament ?? null, u.division ?? null, u.id],
     }));

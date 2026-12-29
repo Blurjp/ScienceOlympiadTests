@@ -97,7 +97,7 @@ describe('Test Archive: event grid', () => {
     getMockClient().execute.mockClear();
   });
 
-  test('season and division are plain column filters; BC files match both divisions', async () => {
+  test('search escapes LIKE wildcards and also matches the recorded tournament', async () => {
     await getScrapedEventGroups({ search: 'mit%', year: 2019, division: 'C' });
 
     const query = findStatement('GROUP BY topic');
@@ -105,9 +105,11 @@ describe('Test Archive: event grid', () => {
     expect(query.sql).toContain("test_type = 'answer_sheet'");
     expect(query.sql).toContain('year = ?');
     expect(query.sql).toContain("division IN (?, 'BC')");
-    // LIKE wildcards in user input are escaped; title, topic, and URL are searched
+    // Link text, event, tournament, and URL are searched; wildcards in the
+    // user's input are escaped
     const escaped = '%mit\\%%';
-    expect(query.args).toEqual([escaped, escaped, escaped, 2019, 'C']);
+    expect(query.sql).toContain('tournament LIKE ?');
+    expect(query.args).toEqual([escaped, escaped, escaped, escaped, 2019, 'C']);
   });
 
   test('no search means no LIKE clause', async () => {

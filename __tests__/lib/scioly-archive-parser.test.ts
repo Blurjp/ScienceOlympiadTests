@@ -174,17 +174,23 @@ describe('parseTestExchangeHTML', () => {
 });
 
 describe('isArchiveFileUrl', () => {
-  test('accepts wiki files, wiki file pages, Drive, Dropbox, and PDFs', () => {
+  test('accepts PDFs (wiki files and file pages included), Drive, and Dropbox', () => {
     expect(isArchiveFileUrl('/w/images/0/0c/a.pdf')).toBe(true);
+    expect(isArchiveFileUrl('/w/images/0/0c/A.PDF?version=2')).toBe(true);
     expect(isArchiveFileUrl('/wiki/File:a.pdf')).toBe(true);
     expect(isArchiveFileUrl('https://drive.google.com/file/d/1/view')).toBe(true);
     expect(isArchiveFileUrl('https://www.dropbox.com/s/abc/Test.pdf?dl=0')).toBe(true);
     expect(isArchiveFileUrl('https://example.com/path/test.pdf')).toBe(true);
   });
 
-  test('rejects everything else', () => {
+  test('rejects everything else, including non-PDF files the wiki serves', () => {
     expect(isArchiveFileUrl('/wiki/index.php/Main_Page')).toBe(false);
     expect(isArchiveFileUrl('https://scioly.org/forums/')).toBe(false);
     expect(isArchiveFileUrl('#See_also')).toBe(false);
+    // The wiki serves previews and office documents from the same directory
+    // as the exams; the archive can neither show nor parse them.
+    expect(isArchiveFileUrl('/w/images/0/0c/thumb/a.pdf/200px-a.pdf.jpg')).toBe(false);
+    expect(isArchiveFileUrl('/w/images/0/0c/a.docx')).toBe(false);
+    expect(isArchiveFileUrl('/wiki/File:a.docx')).toBe(false);
   });
 });

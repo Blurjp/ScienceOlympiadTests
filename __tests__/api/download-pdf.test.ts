@@ -150,4 +150,37 @@ describe('POST /api/download-pdf — archive hand-off (cached parse)', () => {
     expect(mockSaveTest).toHaveBeenCalledTimes(1);
     expect(mockApplyTestArchiveMetadata).not.toHaveBeenCalled();
   });
+
+  test('a failed archive lookup still imports the test, without provenance', async () => {
+    mockGetScrapedTestById.mockRejectedValue(new Error('database is offline'));
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post({ url: PDF_URL, scrapedTestId: 42 });
+    const data = await response.json();
+
+    // The parse is already paid for; losing it behind an error would make the
+    // user pay again
+    expect(response.status).toBe(200);
+    expect(data.success).toBe(true);
+    expect(mockSaveTest).toHaveBeenCalledTimes(1);
+    expect(data.source).toBeUndefined();
+    expect(mockApplyTestArchiveMetadata).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  test('a failed archive stamp is not an error for a test that was saved', async () => {
+    mockApplyTestArchiveMetadata.mockRejectedValue(new Error('database is offline'));
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await post({ url: PDF_URL, scrapedTestId: 42 });
+    const data = await response.json();
+
+    // A 500 here would show a failure for a saved test, and the retry would
+    // save a second copy from the cache
+    expect(response.status).toBe(200);
+    expect(data.success).toBe(true);
+    expect(mockSaveTest).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
 });

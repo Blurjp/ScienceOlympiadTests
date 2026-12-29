@@ -41,7 +41,15 @@ async function resolveArchiveMetadata(
   url: string
 ): Promise<{ tournament?: string; division?: string; year?: number; topic?: string } | null> {
   if (!scrapedTestId) return null;
-  const entry = await getScrapedTestById(scrapedTestId);
+  // Best effort, like the same stamp in save-test: the parse has already
+  // been paid for, so a failed lookup must not lose it behind an error.
+  let entry: Awaited<ReturnType<typeof getScrapedTestById>>;
+  try {
+    entry = await getScrapedTestById(scrapedTestId);
+  } catch (error) {
+    console.error('Test Archive lookup failed; importing without its metadata:', error);
+    return null;
+  }
   if (!entry || entry.url.trim() !== url.trim()) return null;
   return {
     tournament: entry.tournament?.trim() || undefined,
@@ -57,11 +65,18 @@ async function applyArchiveMetadata(
   archive: Awaited<ReturnType<typeof resolveArchiveMetadata>>
 ): Promise<void> {
   if (!archive) return;
-  await applyTestArchiveMetadata(testId, {
-    tournament: archive.tournament,
-    division: archive.division,
-    year: archive.year,
-  });
+  // The test is already saved when this runs. Reporting the tag as an error
+  // would show a failure for a test that exists, and a retry would save a
+  // second copy from the cache.
+  try {
+    await applyTestArchiveMetadata(testId, {
+      tournament: archive.tournament,
+      division: archive.division,
+      year: archive.year,
+    });
+  } catch (error) {
+    console.error('Failed to tag test with archive metadata:', error);
+  }
 }
 
 export async function POST(request: NextRequest) {

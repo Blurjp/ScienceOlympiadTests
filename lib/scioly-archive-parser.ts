@@ -82,11 +82,12 @@ function fileNameText(url: string): string {
     .trim();
 }
 
-/** Links that point at an archived test file or folder. */
+/** Links that point at an archived exam. Only PDFs: the wiki also serves
+ * previews and office documents from /w/images/, which the archive can
+ * neither show nor parse. Drive and Dropbox links carry no extension, so
+ * their host vouches for them. */
 export function isArchiveFileUrl(url: string): boolean {
   return (
-    url.startsWith('/w/images/') ||
-    url.startsWith('/wiki/File:') ||
     url.includes('drive.google.com') ||
     url.includes('docs.google.com') ||
     url.includes('dropbox') ||
