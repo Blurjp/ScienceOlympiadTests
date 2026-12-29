@@ -114,8 +114,10 @@ function resolveHeaderTopic(raw: string): string | null {
 /** Years a piece of text mentions, as distinct numbers in range. A season
  * written as a range counts as its later year: "2023-2024" and "2023–24"
  * are the 2024 season. An underscore only joins two full years ("2021_2022"),
- * because file names also use it before ordinary numbers ("2021_05"). */
-function yearsIn(text: string): number[] {
+ * because file names also use it before ordinary numbers ("2021_05").
+ * Exported for the archive importer, which reads a season off a file name
+ * when the archive row has none. */
+export function yearsIn(text: string): number[] {
   const years = new Set<number>();
   const add = (value: number) => {
     if (value >= MIN_YEAR && value <= MAX_YEAR) years.add(value);

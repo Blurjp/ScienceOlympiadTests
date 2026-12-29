@@ -2348,6 +2348,11 @@ async function doInitializeReferenceQuestionsTable() {
 }
 
 // Initialize scraped tests table (metadata for tests found but not yet parsed)
+// Upgraded once per process: the import bookkeeping columns are added to an
+// existing table here rather than on every call, since every archive query
+// runs this function.
+let scrapedImportColumnsReady = false;
+
 async function initializeScrapedTestsTable() {
   const database = getClient();
 
@@ -2364,12 +2369,25 @@ async function initializeScrapedTestsTable() {
       parsed BOOLEAN DEFAULT 0,
       parsed_at DATETIME,
       question_count INTEGER,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      imported_test_id TEXT,
+      import_error TEXT
     )
   `);
 
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_scraped_tests_topic ON scraped_tests(topic)`);
   await database.execute(`CREATE INDEX IF NOT EXISTS idx_scraped_tests_parsed ON scraped_tests(parsed)`);
+
+  if (!scrapedImportColumnsReady) {
+    for (const column of ['imported_test_id TEXT', 'import_error TEXT']) {
+      try {
+        await database.execute(`ALTER TABLE scraped_tests ADD COLUMN ${column}`);
+      } catch (e) {
+        // Column already exists, ignore
+      }
+    }
+    scrapedImportColumnsReady = true;
+  }
 }
 
 // Scraped Test interface
@@ -2520,6 +2538,95 @@ export async function markScrapedTestAsParsed(id: number, questionCount: number)
     sql: `UPDATE scraped_tests SET parsed = 1, parsed_at = CURRENT_TIMESTAMP, question_count = ? WHERE id = ?`,
     args: [questionCount, id],
   });
+}
+
+/**
+ * Interactive import bookkeeping for the Test Archive
+ * (scripts/import-archive-pdfs.js).
+ *
+ * `imported_test_id` links an archived exam to the library test made from
+ * it. That is what tells a later run the file is done, so a reference-question
+ * parse (parsed = 1, no test) does not count, and a private import can be
+ * published later without parsing the file again.
+ *
+ * `import_error` remembers why a file was not saved, so a rerun does not pay
+ * to parse the same broken file; --retry-failed clears that for one run.
+ */
+
+/** Record that an archived exam now backs a library test. One statement, so
+ * the parsed state and the link are never written separately. */
+export async function markScrapedTestImported(
+  id: number,
+  testId: string,
+  questionCount: number
+): Promise<void> {
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+  await database.execute({
+    sql: `UPDATE scraped_tests
+          SET parsed = 1, parsed_at = CURRENT_TIMESTAMP, question_count = ?,
+              imported_test_id = ?, import_error = NULL
+          WHERE id = ?`,
+    args: [questionCount, testId, id],
+  });
+}
+
+/** Remember why an archived exam was not saved, so later runs skip it. */
+export async function recordScrapedTestImportError(id: number, message: string): Promise<void> {
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+  await database.execute({
+    sql: 'UPDATE scraped_tests SET import_error = ? WHERE id = ?',
+    args: [message.slice(0, 500), id],
+  });
+}
+
+/** Archive imports that exist but are not in the shared library yet. */
+export async function getPrivateArchiveImports(
+  ownerId?: string
+): Promise<{ testId: string; title: string; userId: string | null }[]> {
+  const database = await getDatabase();
+  await initializeScrapedTestsTable();
+
+  const result = await database.execute({
+    sql: `SELECT t.id AS test_id, t.title, t.user_id
+          FROM scraped_tests s
+          JOIN tests t ON t.id = s.imported_test_id
+          WHERE t.is_public = 0 ${ownerId ? 'AND t.user_id = ?' : ''}
+          ORDER BY t.topic, t.year, t.title`,
+    args: ownerId ? [ownerId] : [],
+  });
+  return (result.rows as any[]).map((r) => ({
+    testId: String(r.test_id),
+    title: r.title,
+    userId: r.user_id ?? null,
+  }));
+}
+
+/** Put tests into the shared library. Returns how many rows changed. */
+export async function publishTests(testIds: string[]): Promise<number> {
+  if (testIds.length === 0) return 0;
+  const database = await getDatabase();
+  let published = 0;
+  for (const idChunk of chunk(testIds, 500)) {
+    const placeholders = idChunk.map(() => '?').join(', ');
+    const result = await database.execute({
+      sql: `UPDATE tests SET is_public = 1, updated_at = CURRENT_TIMESTAMP
+            WHERE is_public = 0 AND id IN (${placeholders})`,
+      args: idChunk,
+    });
+    published += Number(result.rowsAffected || 0);
+  }
+  return published;
+}
+
+/** Close the cached client. For one-off scripts that also hold a client of
+ * their own, so the process can exit when the work is done. */
+export async function closeDatabase(): Promise<void> {
+  if (db) {
+    await db.close();
+    db = null;
+  }
 }
 
 // Dynamic exam source for the Exam-Inspired Generator (Division C only)

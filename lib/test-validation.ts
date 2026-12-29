@@ -10,7 +10,8 @@ import type { Question, Test } from './types';
 const MAX_QUESTIONS = 500;
 const MAX_OPTIONS = 8;
 const MAX_ID = 200;
-const MAX_TITLE = 300;
+/** Longest title a saved test may carry (the archive importer trims to it). */
+export const MAX_TITLE = 300;
 const MAX_TEXT = 5000;
 const MAX_OPTION_TEXT = 4000;
 
@@ -27,7 +28,10 @@ const isText = (value: unknown, max: number): value is string =>
 const isNonNegativeNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
-function isValidQuestion(question: unknown): question is Question {
+/** Whether one question can be stored and served as sent. Exported for the
+ * archive importer, which drops the few items a model returns over the size
+ * limits instead of refusing the whole exam. */
+export function isValidQuestion(question: unknown): question is Question {
   if (!question || typeof question !== 'object') return false;
   const candidate = question as Partial<Question>;
   if (!isText(candidate.id, MAX_ID) || !isText(candidate.question, MAX_TEXT)) return false;
