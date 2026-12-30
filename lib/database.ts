@@ -15,6 +15,7 @@ import {
   type ScrapedEventGroup,
 } from './test-archive';
 import { isWinBackCampaign, type WinBackCampaign } from './win-back-campaigns';
+import { isProSubscription } from './subscription-status';
 
 let db: Client | null = null;
 let initialized = false;
@@ -1558,16 +1559,17 @@ export async function getSubscriptionStatus(userId: string): Promise<Subscriptio
   const row = result.rows[0] as any;
   const status = (row.subscription_status as SubscriptionStatus) || 'free';
 
-  // Season Pass expiry: active with no Stripe subscription object (subscription_id
-  // is null) whose period has ended. Monthly Pro always has a subscription_id and
-  // is kept in sync by subscription webhooks instead.
+  // Season Pass expiry (isProSubscription holds the rule: active with no
+  // Stripe subscription object, whose season has ended). Persist the
+  // downgrade so session tokens and other readers stay accurate.
   if (
     status === 'active' &&
-    !row.subscription_id &&
-    row.subscription_current_period_end &&
-    new Date(row.subscription_current_period_end) < new Date()
+    !isProSubscription({
+      subscriptionStatus: status,
+      subscriptionId: row.subscription_id,
+      subscriptionCurrentPeriodEnd: row.subscription_current_period_end,
+    })
   ) {
-    // Persist the downgrade so session tokens and other readers stay accurate
     try {
       await updateUserSubscription(userId, {
         subscriptionStatus: 'free',
@@ -2051,6 +2053,8 @@ export async function logApiUsage(usage: ApiUsageData) {
 // Admin analytics functions
 export async function getAdminStats(): Promise<{
   totalUsers: number;
+  /** Accounts with Pro right now, by the rule sign-in uses (lib/subscription-status.ts). */
+  proUsers: number;
   usersToday: number;
   usersThisWeek: number;
   usersThisMonth: number;
@@ -2066,6 +2070,18 @@ export async function getAdminStats(): Promise<{
 
   // User counts
   const totalUsers = await database.execute('SELECT COUNT(*) as count FROM users');
+  // Counted in code rather than in SQL so that this is the same rule sign-in
+  // applies, not a copy of it that can drift.
+  const subscriptions = await database.execute(
+    'SELECT subscription_status, subscription_id, subscription_current_period_end FROM users'
+  );
+  const proUsers = subscriptions.rows.filter((row: any) =>
+    isProSubscription({
+      subscriptionStatus: row.subscription_status,
+      subscriptionId: row.subscription_id,
+      subscriptionCurrentPeriodEnd: row.subscription_current_period_end,
+    })
+  ).length;
   const usersToday = await database.execute(
     "SELECT COUNT(*) as count FROM users WHERE created_at >= datetime('now', '-1 day')"
   );
@@ -2093,6 +2109,7 @@ export async function getAdminStats(): Promise<{
 
   return {
     totalUsers: (totalUsers.rows[0] as any)?.count || 0,
+    proUsers,
     usersToday: (usersToday.rows[0] as any)?.count || 0,
     usersThisWeek: (usersThisWeek.rows[0] as any)?.count || 0,
     usersThisMonth: (usersThisMonth.rows[0] as any)?.count || 0,
@@ -2224,6 +2241,8 @@ export interface AdminUserWithActivity {
   provider: string | null;
   createdAt: string;
   subscriptionStatus: string;
+  /** Null for a Season Pass; set for a monthly subscription. */
+  subscriptionId: string | null;
   subscriptionCurrentPeriodEnd: string | null;
   testsCompleted: number;
   avgScore: number;
@@ -2248,6 +2267,7 @@ export async function getAllUsersWithActivity(): Promise<AdminUserWithActivity[]
       u.provider,
       u.created_at,
       u.subscription_status,
+      u.subscription_id,
       u.subscription_current_period_end,
       (SELECT COUNT(*) FROM test_results tr WHERE tr.user_id = u.id) AS tests_completed,
       (SELECT AVG(tr.percentage) FROM test_results tr WHERE tr.user_id = u.id) AS avg_score,
@@ -2274,6 +2294,7 @@ export async function getAllUsersWithActivity(): Promise<AdminUserWithActivity[]
     provider: r.provider,
     createdAt: r.created_at,
     subscriptionStatus: r.subscription_status || 'free',
+    subscriptionId: r.subscription_id ?? null,
     subscriptionCurrentPeriodEnd: r.subscription_current_period_end,
     testsCompleted: r.tests_completed || 0,
     avgScore: Math.round(r.avg_score || 0),

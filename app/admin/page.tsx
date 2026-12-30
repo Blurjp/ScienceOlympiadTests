@@ -24,6 +24,7 @@ import {
   Eye,
   X,
   Flag,
+  BadgeCheck,
 } from 'lucide-react';
 import { QUESTION_REPORT_REASON_BADGES, type QuestionReportReason } from '@/lib/question-reports';
 import {
@@ -32,9 +33,12 @@ import {
   type WinBackCampaign,
   type WinBackCampaignInfo,
 } from '@/lib/win-back-campaigns';
+import { isProSubscription } from '@/lib/subscription-status';
 
 interface AdminStats {
   totalUsers: number;
+  /** Accounts with Pro right now, by the rule sign-in uses. */
+  proUsers: number;
   usersToday: number;
   usersThisWeek: number;
   usersThisMonth: number;
@@ -67,6 +71,8 @@ interface AdminUser {
   provider: string | null;
   createdAt: string;
   subscriptionStatus: string;
+  /** Null for a Season Pass; set for a monthly subscription. */
+  subscriptionId: string | null;
   subscriptionCurrentPeriodEnd: string | null;
   testsCompleted: number;
   avgScore: number;
@@ -212,9 +218,23 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
-function StatusBadge({ status, periodEnd }: { status: string; periodEnd: string | null }) {
+function StatusBadge({
+  status,
+  subscriptionId,
+  periodEnd,
+}: {
+  status: string;
+  subscriptionId: string | null;
+  periodEnd: string | null;
+}) {
   if (status === 'active') {
-    const expired = periodEnd ? new Date(periodEnd) < new Date() : false;
+    // The rule sign-in uses, so this badge reads "Pro" for exactly the
+    // accounts the Pro count includes
+    const expired = !isProSubscription({
+      subscriptionStatus: status,
+      subscriptionId,
+      subscriptionCurrentPeriodEnd: periodEnd,
+    });
     return (
       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${expired ? 'bg-gray-100 text-gray-600' : 'bg-green-100 text-green-700'}`}>
         {expired ? 'Expired' : 'Pro'}
@@ -625,8 +645,10 @@ export default function AdminPage() {
     [users]
   );
 
-  const proUsers = useMemo(
-    () => users.filter((u) => u.subscriptionStatus === 'active').length,
+  // Counted with the rule the badges below use, so this is the number of
+  // "Pro" badges in the table, without having to count them
+  const proUsersInList = useMemo(
+    () => users.filter((u) => isProSubscription(u)).length,
     [users]
   );
 
@@ -765,7 +787,7 @@ export default function AdminPage() {
         {/* ===================== Overview Tab ===================== */}
         {activeTab === 'overview' && (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
               <Card>
                 <CardContent className="pt-6">
                   <div className="flex items-center justify-between">
@@ -778,6 +800,25 @@ export default function AdminPage() {
                     </div>
                     <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
                       <Users className="h-6 w-6 text-blue-600" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-gray-500">Pro Users</p>
+                      <p className="text-3xl font-bold">{stats?.proUsers || 0}</p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {stats?.totalUsers
+                          ? `${Math.round(((stats.proUsers || 0) / stats.totalUsers) * 100)}% of all users`
+                          : 'of all users'}
+                      </p>
+                    </div>
+                    <div className="h-12 w-12 bg-emerald-100 rounded-full flex items-center justify-center">
+                      <BadgeCheck className="h-6 w-6 text-emerald-600" />
                     </div>
                   </div>
                 </CardContent>
@@ -866,8 +907,8 @@ export default function AdminPage() {
                       <span className="font-semibold">{activeUsersThisWeek}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-gray-500">Pro Subscribers</span>
-                      <span className="font-semibold">{proUsers}</span>
+                      <span className="text-gray-500">Pro Users</span>
+                      <span className="font-semibold">{stats?.proUsers || 0}</span>
                     </div>
                     <div className="flex justify-between items-center border-t pt-4">
                       <span className="text-gray-500">Total</span>
@@ -916,7 +957,7 @@ export default function AdminPage() {
                   Registered Users
                 </CardTitle>
                 <CardDescription>
-                  {filteredUsers.length} of {users.length} users
+                  {filteredUsers.length} of {users.length} users · {proUsersInList} with Pro
                 </CardDescription>
               </div>
               <div className="relative w-64">
@@ -975,7 +1016,11 @@ export default function AdminPage() {
                             {formatDate(user.createdAt)}
                           </td>
                           <td className="py-3 pr-4">
-                            <StatusBadge status={user.subscriptionStatus} periodEnd={user.subscriptionCurrentPeriodEnd} />
+                            <StatusBadge
+                              status={user.subscriptionStatus}
+                              subscriptionId={user.subscriptionId}
+                              periodEnd={user.subscriptionCurrentPeriodEnd}
+                            />
                           </td>
                           <td className="py-3 pr-4 text-right">{user.testsCompleted}</td>
                           <td className="py-3 pr-4 text-right">
