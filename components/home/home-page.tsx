@@ -53,6 +53,7 @@ import {
   Calendar,
   Search,
   UserCircle2,
+  Library,
 } from 'lucide-react';
 import Link from 'next/link';
 import { HorizontalAd } from '@/components/adsense';
@@ -108,9 +109,17 @@ interface HomePageProps {
   initialTopics: string[];
   /** Decided by the server page, so server-only promo overrides are honoured. */
   promotion?: ActivePromotion | null;
+  /** Size of the Test Archive, for its card. Null when the archive could not
+   * be read: the card then leaves the numbers out rather than show zeros. */
+  archive?: { total: number; events: number } | null;
 }
 
-export default function HomePage({ initialTests, initialTopics, promotion: serverPromotion }: HomePageProps) {
+export default function HomePage({
+  initialTests,
+  initialTopics,
+  promotion: serverPromotion,
+  archive = null,
+}: HomePageProps) {
   const { data: session } = useSession();
   const router = useRouter();
   const pathname = usePathname();
@@ -895,7 +904,11 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
             Explore <Link href="/events" className="font-medium text-blue-700 underline hover:text-blue-900">practice tests and study guides by event</Link>, including
             {' '}<Link href="/events/astronomy" className="text-blue-700 underline hover:text-blue-900">Astronomy</Link>,
             {' '}<Link href="/events/anatomy-and-physiology" className="text-blue-700 underline hover:text-blue-900">Anatomy and Physiology</Link>, and
-            {' '}<Link href="/events/disease-detectives" className="text-blue-700 underline hover:text-blue-900">Disease Detectives</Link>.
+            {' '}<Link href="/events/disease-detectives" className="text-blue-700 underline hover:text-blue-900">Disease Detectives</Link>,
+            or browse the{' '}
+            <Link href="/test-archive" className="font-medium text-blue-700 underline hover:text-blue-900">
+              Test Archive of past exams
+            </Link>.
           </p>
         </div>
 
@@ -1296,6 +1309,30 @@ export default function HomePage({ initialTests, initialTopics, promotion: serve
                 </Button>
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Test Archive: past exam papers from the scioly.org Test Exchange Archive, by event */}
+        <Card className="mb-8 border-teal-200 bg-gradient-to-r from-teal-50 to-cyan-50">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-2">
+              <Library className="h-6 w-6 text-teal-600" />
+              <CardTitle>Test Archive</CardTitle>
+            </div>
+            <CardDescription className="text-base">
+              {archive
+                ? `${archive.total.toLocaleString('en-US')} past exam papers across ${archive.events} Science Olympiad events, from real tournaments: tests, answer keys, and answer sheets. Pick your event, take a test online, or open the original PDF.`
+                : 'Past Science Olympiad exam papers from real tournaments: tests, answer keys, and answer sheets. Pick your event, take a test online, or open the original PDF.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-3">
+            <Link href="/test-archive" className="inline-block">
+              <Button className="gap-2 bg-teal-600 hover:bg-teal-700" size="sm">
+                <Library className="h-4 w-4" />
+                Browse the Test Archive
+              </Button>
+            </Link>
+            <span className="text-sm text-gray-500">Free to browse, no sign-in needed.</span>
           </CardContent>
         </Card>
 
