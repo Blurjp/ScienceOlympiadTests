@@ -146,3 +146,85 @@ describe('buildWinBackEmail', () => {
     expect(email.text).toContain("We've been busy adding");
   });
 });
+
+describe('buildWinBackEmail: the campaigns for the new features', () => {
+  const base = {
+    userName: 'Jane Doe',
+    newTests: [],
+    newTestsCount: 0,
+    siteUrl: 'https://sciolyprep.com',
+    note: null,
+    unsubscribeToken: 'user-1.sig',
+  };
+
+  // What every email owes its reader, whichever campaign it is
+  const expectSharedLayout = (email: ReturnType<typeof buildWinBackEmail>) => {
+    expect(email.html).toContain('Hi Jane,');
+    for (let n = 1; n <= 10; n++) {
+      expect(email.html).toContain(`/feedback?score=${n}`);
+    }
+    expect(email.html).toContain('/api/win-back/unsubscribe?token=user-1.sig');
+    expect(email.text).toContain(
+      'Unsubscribe: https://sciolyprep.com/api/win-back/unsubscribe?token=user-1.sig'
+    );
+  };
+
+  it('is the "new tests" email unless a campaign is named', () => {
+    expect(buildWinBackEmail({ ...base, campaign: 'new-tests' }).subject).toBe(
+      buildWinBackEmail(base).subject
+    );
+  });
+
+  describe('test-archive', () => {
+    it('announces the archive with its size and sends the reader to it', () => {
+      const email = buildWinBackEmail({
+        ...base,
+        campaign: 'test-archive',
+        archive: { total: 1596, events: 26 },
+      });
+
+      expect(email.subject).toBe('Practice with real past Science Olympiad exams');
+      expect(email.html).toContain('1,596 files across 26 Science Olympiad events');
+      expect(email.text).toContain('1,596 files across 26 Science Olympiad events');
+      expect(email.html).toContain('href="https://sciolyprep.com/test-archive"');
+      expect(email.text).toContain('Browse the Test Archive: https://sciolyprep.com/test-archive');
+      expectSharedLayout(email);
+    });
+
+    it('leaves the numbers out when the size is unknown, rather than making them up', () => {
+      const email = buildWinBackEmail({ ...base, campaign: 'test-archive', archive: null });
+
+      expect(email.html).toContain('in one place, by event');
+      expect(email.html).not.toContain('undefined');
+      expect(email.html).not.toContain('NaN');
+      expect(email.html).not.toContain('0 files');
+    });
+
+    it('carries the admin note, escaped, and no list of new tests', () => {
+      const email = buildWinBackEmail({
+        ...base,
+        campaign: 'test-archive',
+        note: 'Regionals are <around> the corner!',
+      });
+
+      expect(email.html).toContain('&lt;around&gt;');
+      expect(email.html).not.toContain('<ul');
+      expect(email.html).not.toContain('Browse practice tests');
+    });
+  });
+
+  describe('quick-practice', () => {
+    it('describes quick practice as the library serves it', () => {
+      const email = buildWinBackEmail({ ...base, campaign: 'quick-practice' });
+
+      expect(email.subject).toBe('Short on time? Try quick practice');
+      // The default and the choices are the library's own constants, so the
+      // email cannot drift from what the button offers
+      expect(email.text).toContain('draws 10 random questions');
+      expect(email.text).toContain('choose 5, 10, 15, or 20 questions');
+      expect(email.text).toContain('No sign-in needed.');
+      expect(email.html).toContain('href="https://sciolyprep.com/"');
+      expectSharedLayout(email);
+    });
+  });
+});

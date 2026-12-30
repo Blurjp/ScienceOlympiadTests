@@ -14,6 +14,7 @@ import {
   type ScrapedArchiveFacets,
   type ScrapedEventGroup,
 } from './test-archive';
+import { isWinBackCampaign, type WinBackCampaign } from './win-back-campaigns';
 
 let db: Client | null = null;
 let initialized = false;
@@ -3315,6 +3316,7 @@ async function doInitializeWinBackTables() {
       new_tests_count INTEGER NOT NULL DEFAULT 0,
       note TEXT,
       status TEXT NOT NULL DEFAULT 'sent',
+      campaign TEXT NOT NULL DEFAULT 'new-tests',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
@@ -3336,6 +3338,15 @@ async function doInitializeWinBackTables() {
   // One-click unsubscribe marker on the users table (idempotent).
   try {
     await database.execute(`ALTER TABLE users ADD COLUMN email_unsubscribed_at DATETIME`);
+  } catch (e) {
+    // Column already exists, ignore
+  }
+  // Which email was sent (idempotent). Rows from before there was a choice
+  // were all the "new tests" email, which is the default.
+  try {
+    await database.execute(
+      `ALTER TABLE win_back_emails ADD COLUMN campaign TEXT NOT NULL DEFAULT 'new-tests'`
+    );
   } catch (e) {
     // Column already exists, ignore
   }
@@ -3460,15 +3471,19 @@ export async function recordWinBackEmail(entry: {
   newTestsCount: number;
   note?: string | null;
   status: 'sent' | 'failed';
+  /** Which email was sent. Anything but a known campaign records as the default. */
+  campaign?: string;
 }): Promise<void> {
   await initializeWinBackTables();
   const database = await getDatabase();
+  const campaign: WinBackCampaign = isWinBackCampaign(entry.campaign) ? entry.campaign : 'new-tests';
   await database.execute(`
-    INSERT INTO win_back_emails (user_id, email, new_tests_count, note, status)
+    INSERT INTO win_back_emails (user_id, email, new_tests_count, note, status, campaign)
     VALUES ('${entry.userId.replace(/'/g, "''")}', '${entry.email.replace(/'/g, "''")}',
       ${Math.max(0, Math.floor(entry.newTestsCount || 0))},
       ${entry.note ? `'${entry.note.slice(0, 500).replace(/'/g, "''")}'` : 'NULL'},
-      '${entry.status}')
+      '${entry.status}',
+      '${campaign}')
   `);
 }
 
@@ -3478,6 +3493,7 @@ export interface WinBackEmailRecord {
   newTestsCount: number;
   note: string | null;
   status: string;
+  campaign: WinBackCampaign;
   createdAt: string;
 }
 
@@ -3486,7 +3502,7 @@ export async function getRecentWinBackEmails(limit: number = 50): Promise<WinBac
   const database = await getDatabase();
   const l = clampInt(limit, 50, 1, 200);
   const result = await database.execute(`
-    SELECT id, email, new_tests_count, note, status, created_at
+    SELECT id, email, new_tests_count, note, status, campaign, created_at
     FROM win_back_emails
     ORDER BY created_at DESC
     LIMIT ${l}
@@ -3497,6 +3513,7 @@ export async function getRecentWinBackEmails(limit: number = 50): Promise<WinBac
     newTestsCount: r.new_tests_count,
     note: r.note,
     status: r.status,
+    campaign: isWinBackCampaign(r.campaign) ? r.campaign : 'new-tests',
     createdAt: r.created_at,
   }));
 }

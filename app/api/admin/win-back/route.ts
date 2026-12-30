@@ -8,6 +8,7 @@ import {
   recordWinBackEmail,
   getRecentWinBackEmails,
   getRecentFeedback,
+  getScrapedArchiveFacets,
   WinBackCandidate,
 } from '@/lib/database';
 import {
@@ -18,6 +19,11 @@ import {
   NewTestLink,
   NewTestRow,
 } from '@/lib/win-back';
+import {
+  WIN_BACK_CAMPAIGNS,
+  parseWinBackCampaign,
+  type WinBackCampaign,
+} from '@/lib/win-back-campaigns';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +63,8 @@ interface EnrichedCandidate extends WinBackCandidate {
   newTests: NewTestLink[];
 }
 
+type ArchiveSize = { total: number; events: number } | null;
+
 async function buildAudience(inactiveDays: number, cooldownDays: number, limit: number) {
   const [candidates, publicTests] = await Promise.all([
     getWinBackCandidates({ inactiveDays, cooldownDays, limit }),
@@ -77,8 +85,41 @@ async function buildAudience(inactiveDays: number, cooldownDays: number, limit: 
   return { enriched, publicTests };
 }
 
-// GET — preview the win-back audience: who would get an email, what's new
-// since each user left, cap status, and recent send history.
+/** The Test Archive's size, which only the Test Archive email states. Best
+ * effort: without it that email leaves the numbers out. */
+async function archiveSize(campaign: WinBackCampaign): Promise<ArchiveSize> {
+  if (campaign !== 'test-archive') return null;
+  try {
+    const facets = await getScrapedArchiveFacets();
+    return facets.total > 0 ? { total: facets.total, events: facets.topics.length } : null;
+  } catch (error) {
+    console.error('Win-back: could not read the size of the Test Archive:', error);
+    return null;
+  }
+}
+
+/** The email one audience member would get in this campaign. */
+function renderFor(
+  c: EnrichedCandidate,
+  campaign: WinBackCampaign,
+  archive: ArchiveSize,
+  base: string,
+  note: string | null
+) {
+  return buildWinBackEmail({
+    userName: c.name,
+    newTests: c.newTests,
+    newTestsCount: c.newTestsCount,
+    siteUrl: base,
+    note,
+    unsubscribeToken: createUnsubscribeToken(c.id),
+    campaign,
+    archive,
+  });
+}
+
+// GET — preview the win-back audience for a campaign: who would get an email,
+// what's new since each user left, cap status, and recent send history.
 export async function GET(request: NextRequest) {
   if (!(await verifyAdmin(request))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -86,6 +127,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url);
+    const asked = parseWinBackCampaign(searchParams.get('campaign'));
+    if (!asked.ok) {
+      return NextResponse.json({ error: asked.error }, { status: 400 });
+    }
     const inactiveDays = parseInt(searchParams.get('inactiveDays') || '30', 10) || 30;
     const cooldownDays = parseInt(searchParams.get('cooldownDays') || '30', 10) || 30;
     const limit = Math.min(500, Math.max(1, parseInt(searchParams.get('limit') || '200', 10) || 200));
@@ -98,6 +143,8 @@ export async function GET(request: NextRequest) {
     ]);
 
     return NextResponse.json({
+      campaign: asked.campaign,
+      campaigns: WIN_BACK_CAMPAIGNS,
       inactiveDays,
       cooldownDays,
       dailyCap: dailyCap(),
@@ -129,6 +176,8 @@ export async function POST(request: NextRequest) {
     userIds?: string[];
     /** When set, render (not send) the email for this user and return it. */
     previewUserId?: string;
+    /** Which email to send. Absent means the "new tests" email. */
+    campaign?: unknown;
   };
   try {
     body = await request.json();
@@ -139,6 +188,13 @@ export async function POST(request: NextRequest) {
   const note = (body.note || '').trim().slice(0, 500) || null;
   const previewUserId =
     typeof body.previewUserId === 'string' && body.previewUserId ? body.previewUserId : null;
+  // A campaign that names no email is refused: a send must never fall back to
+  // a different email than the one the admin chose.
+  const asked = parseWinBackCampaign(body.campaign);
+  if (!asked.ok) {
+    return NextResponse.json({ error: asked.error }, { status: 400 });
+  }
+  const campaign = asked.campaign;
 
   // A named recipient (a preview, or a cherry-picked send) can sit anywhere in
   // the audience the admin was shown, so look through the whole audience
@@ -149,7 +205,11 @@ export async function POST(request: NextRequest) {
     : Math.min(500, Math.max(1, Math.floor(Number(body.limit) || 50)));
 
   try {
-    const { enriched } = await buildAudience(30, 30, requestedLimit);
+    const [{ enriched }, archive] = await Promise.all([
+      buildAudience(30, 30, requestedLimit),
+      archiveSize(campaign),
+    ]);
+    const base = siteUrl();
 
     // Preview mode: return the fully rendered email for one user, no send.
     if (previewUserId) {
@@ -163,16 +223,10 @@ export async function POST(request: NextRequest) {
           { status: 404 }
         );
       }
-      const email = buildWinBackEmail({
-        userName: c.name,
-        newTests: c.newTests,
-        newTestsCount: c.newTestsCount,
-        siteUrl: siteUrl(),
-        note,
-        unsubscribeToken: createUnsubscribeToken(c.id),
-      });
+      const email = renderFor(c, campaign, archive, base, note);
       return NextResponse.json({
         preview: true,
+        campaign,
         email: c.email,
         subject: email.subject,
         html: email.html,
@@ -211,6 +265,7 @@ export async function POST(request: NextRequest) {
     if (dryRun) {
       return NextResponse.json({
         dryRun: true,
+        campaign,
         wouldSend: toSend.length,
         remainingCap: remaining,
         skippedByCap: pool.length - toSend.length,
@@ -218,7 +273,7 @@ export async function POST(request: NextRequest) {
         note,
         sample: toSend.slice(0, 3).map((c) => ({
           email: c.email,
-          subject: `${c.newTestsCount} new Science Olympiad practice test${c.newTestsCount === 1 ? '' : 's'} since your last visit`,
+          subject: renderFor(c, campaign, archive, base, note).subject,
         })),
       });
     }
@@ -230,20 +285,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const base = siteUrl();
     let sent = 0;
     let failed = 0;
     const failures: { email: string; error: string }[] = [];
 
     for (const c of toSend) {
-      const email = buildWinBackEmail({
-        userName: c.name,
-        newTests: c.newTests,
-        newTestsCount: c.newTestsCount,
-        siteUrl: base,
-        note,
-        unsubscribeToken: createUnsubscribeToken(c.id),
-      });
+      const email = renderFor(c, campaign, archive, base, note);
       const result = await sendEmailViaResend(c.email, email);
       await recordWinBackEmail({
         userId: c.id,
@@ -251,6 +298,7 @@ export async function POST(request: NextRequest) {
         newTestsCount: c.newTestsCount,
         note,
         status: result.ok ? 'sent' : 'failed',
+        campaign,
       });
       if (result.ok) sent += 1;
       else {
@@ -261,6 +309,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       dryRun: false,
+      campaign,
       attempted: toSend.length,
       sent,
       failed,

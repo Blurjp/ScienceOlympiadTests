@@ -26,6 +26,12 @@ import {
   Flag,
 } from 'lucide-react';
 import { QUESTION_REPORT_REASON_BADGES, type QuestionReportReason } from '@/lib/question-reports';
+import {
+  DEFAULT_WIN_BACK_CAMPAIGN,
+  WIN_BACK_CAMPAIGNS,
+  type WinBackCampaign,
+  type WinBackCampaignInfo,
+} from '@/lib/win-back-campaigns';
 
 interface AdminStats {
   totalUsers: number;
@@ -124,10 +130,13 @@ interface WinBackSendRecord {
   newTestsCount: number;
   note: string | null;
   status: string;
+  campaign: WinBackCampaign;
   createdAt: string;
 }
 
 interface WinBackPreview {
+  campaign: WinBackCampaign;
+  campaigns: WinBackCampaignInfo[];
   inactiveDays: number;
   cooldownDays: number;
   dailyCap: number;
@@ -167,6 +176,12 @@ interface WinBackEmailPreview {
   subject: string;
   html: string;
   text: string;
+}
+
+/** The name of the email a send carried. Sends from before there was a
+ * choice were all the "new tests" email. */
+function campaignLabel(id: string | undefined): string {
+  return WIN_BACK_CAMPAIGNS.find((campaign) => campaign.id === id)?.label ?? 'New practice tests';
 }
 
 function timeAgo(dateStr: string | null): string {
@@ -237,6 +252,9 @@ export default function AdminPage() {
   // Win-back email campaign state
   const [winBack, setWinBack] = useState<WinBackPreview | null>(null);
   const [winBackLoading, setWinBackLoading] = useState(false);
+  // Which email goes out. The audience, the cap, and the cooldown are the
+  // same for every campaign.
+  const [winBackCampaign, setWinBackCampaign] = useState<WinBackCampaign>(DEFAULT_WIN_BACK_CAMPAIGN);
   const [winBackNote, setWinBackNote] = useState('');
   const [winBackSending, setWinBackSending] = useState(false);
   const [winBackResult, setWinBackResult] = useState<WinBackSendResult | null>(null);
@@ -308,7 +326,7 @@ export default function AdminPage() {
       const response = await fetch('/api/admin/win-back', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ previewUserId: userId, note: winBackNote }),
+        body: JSON.stringify({ previewUserId: userId, note: winBackNote, campaign: winBackCampaign }),
       });
       if (requestId !== previewRequest.current) return;
       if (response.ok) {
@@ -423,7 +441,13 @@ export default function AdminPage() {
   const sendWinBackEmails = async (dryRun: boolean) => {
     if (selectedCount === 0) return;
     if (!dryRun) {
-      if (!window.confirm(`Send win-back emails to ${selectedCount} selected user(s)? This cannot be undone.`)) {
+      const campaignName =
+        winBack?.campaigns.find((c) => c.id === winBackCampaign)?.label ?? winBackCampaign;
+      if (
+        !window.confirm(
+          `Send the "${campaignName}" email to ${selectedCount} selected user(s)? This cannot be undone.`
+        )
+      ) {
         return;
       }
     }
@@ -435,6 +459,7 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dryRun,
+          campaign: winBackCampaign,
           note: winBackNote,
           // The server looks through the whole audience whenever recipients are
           // named; the limit only matters for an unfiltered send.
@@ -1133,7 +1158,7 @@ export default function AdminPage() {
                   Win-back emails
                 </CardTitle>
                 <CardDescription>
-                  Remind users inactive for 30+ days about new tests and ask for feedback.
+                  Remind users inactive for 30+ days what they are missing, and ask for feedback.
                   Sends are capped per 24h and every email carries a one-click unsubscribe.
                 </CardDescription>
               </CardHeader>
@@ -1171,6 +1196,31 @@ export default function AdminPage() {
                         RESEND_API_KEY is not set — real sends are disabled until it is configured.
                       </p>
                     )}
+
+                    <div>
+                      <label htmlFor="winback-campaign" className="block text-sm font-medium text-gray-700 mb-1">
+                        Email to send
+                      </label>
+                      <select
+                        id="winback-campaign"
+                        value={winBackCampaign}
+                        onChange={(e) => {
+                          setWinBackCampaign(e.target.value as WinBackCampaign);
+                          setWinBackResult(null);
+                        }}
+                        className="w-full sm:w-72 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        {winBack.campaigns.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {winBack.campaigns.find((c) => c.id === winBackCampaign)?.description}{' '}
+                        The audience, the daily cap, and the cooldown are the same for every email.
+                      </p>
+                    </div>
 
                     <div>
                       <label htmlFor="winback-note" className="block text-sm font-medium text-gray-700 mb-1">
@@ -1305,6 +1355,7 @@ export default function AdminPage() {
                               <tr>
                                 <th className="px-3 py-2 text-left font-medium text-gray-600">Email</th>
                                 <th className="px-3 py-2 text-left font-medium text-gray-600">Status</th>
+                                <th className="px-3 py-2 text-left font-medium text-gray-600">Campaign</th>
                                 <th className="px-3 py-2 text-left font-medium text-gray-600">New tests</th>
                                 <th className="px-3 py-2 text-left font-medium text-gray-600">Sent</th>
                               </tr>
@@ -1318,6 +1369,7 @@ export default function AdminPage() {
                                       {s.status}
                                     </span>
                                   </td>
+                                  <td className="px-3 py-2 text-gray-500">{campaignLabel(s.campaign)}</td>
                                   <td className="px-3 py-2 text-gray-500">{s.newTestsCount}</td>
                                   <td className="px-3 py-2 text-gray-500">{timeAgo(s.createdAt)}</td>
                                 </tr>

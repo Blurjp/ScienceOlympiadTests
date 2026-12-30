@@ -12,6 +12,7 @@ jest.mock('@/lib/database', () => ({
   recordWinBackEmail: jest.fn(),
   getRecentWinBackEmails: jest.fn().mockResolvedValue([]),
   getRecentFeedback: jest.fn().mockResolvedValue([]),
+  getScrapedArchiveFacets: jest.fn(),
 }));
 
 jest.mock('@/auth', () => ({
@@ -31,6 +32,7 @@ jest.mock('@/lib/win-back', () => ({
 import {
   getWinBackCandidates,
   recordWinBackEmail,
+  getScrapedArchiveFacets,
 } from '@/lib/database';
 import { sendEmailViaResend, buildWinBackEmail } from '@/lib/win-back';
 
@@ -38,6 +40,7 @@ const mockGetCandidates = getWinBackCandidates as jest.MockedFunction<typeof get
 const mockRecord = recordWinBackEmail as jest.MockedFunction<typeof recordWinBackEmail>;
 const mockSend = sendEmailViaResend as jest.MockedFunction<typeof sendEmailViaResend>;
 const mockBuild = buildWinBackEmail as jest.MockedFunction<typeof buildWinBackEmail>;
+const mockArchiveFacets = getScrapedArchiveFacets as jest.Mock;
 
 const candidate = {
   id: 'user-1',
@@ -58,6 +61,13 @@ function authedRequest(url: string, init?: NextRequestInit): NextRequest {
   request.cookies.set(ADMIN_COOKIE_NAME, cookie);
   return request;
 }
+
+const post = (body: Record<string, unknown>) =>
+  authedRequest('https://example.com/api/admin/win-back', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 describe('/api/admin/win-back', () => {
   beforeEach(() => {
@@ -262,6 +272,90 @@ describe('/api/admin/win-back', () => {
       expect(data.failures[0].email).toBe('inactive@example.com');
       expect(mockRecord).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'failed' })
+      );
+    });
+  });
+
+  describe('campaigns (which email goes out)', () => {
+    it('lists the emails there are, and previews the default one', async () => {
+      mockGetCandidates.mockResolvedValue([candidate]);
+      const res = await GET(authedRequest('https://example.com/api/admin/win-back'));
+      const data = await res.json();
+
+      expect(data.campaign).toBe('new-tests');
+      expect(data.campaigns.map((c: { id: string }) => c.id)).toEqual([
+        'new-tests',
+        'test-archive',
+        'quick-practice',
+      ]);
+      // Every campaign names a label and a line for the dashboard's menu
+      for (const c of data.campaigns) {
+        expect(c.label).toBeTruthy();
+        expect(c.description).toBeTruthy();
+      }
+    });
+
+    it('refuses a campaign that names no email, instead of sending another', async () => {
+      mockGetCandidates.mockResolvedValue([candidate]);
+
+      const preview = await GET(authedRequest('https://example.com/api/admin/win-back?campaign=launch'));
+      expect(preview.status).toBe(400);
+
+      const send = await POST(post({ dryRun: false, campaign: 'launch' }));
+      expect(send.status).toBe(400);
+      expect((await send.json()).error).toContain('Unknown campaign');
+      expect(mockBuild).not.toHaveBeenCalled();
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('renders, sends, and records the Test Archive email with the archive size', async () => {
+      mockGetCandidates.mockResolvedValue([candidate]);
+      mockArchiveFacets.mockResolvedValue({
+        topics: ['Astronomy', 'Botany'],
+        total: 1596,
+        years: [],
+        divisions: [],
+        withYear: 0,
+        withDivision: 0,
+      });
+
+      const preview = await POST(post({ previewUserId: 'user-1', campaign: 'test-archive' }));
+      expect((await preview.json()).campaign).toBe('test-archive');
+      expect(mockBuild).toHaveBeenLastCalledWith(
+        expect.objectContaining({ campaign: 'test-archive', archive: { total: 1596, events: 2 } })
+      );
+
+      const sent = await POST(post({ dryRun: false, campaign: 'test-archive' }));
+      expect((await sent.json()).campaign).toBe('test-archive');
+      expect(mockSend).toHaveBeenCalledWith('inactive@example.com', expect.anything());
+      expect(mockRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1', campaign: 'test-archive' })
+      );
+    });
+
+    it('still sends the Test Archive email, without its numbers, if the archive cannot be read', async () => {
+      mockGetCandidates.mockResolvedValue([candidate]);
+      mockArchiveFacets.mockRejectedValue(new Error('database is offline'));
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const res = await POST(post({ previewUserId: 'user-1', campaign: 'test-archive' }));
+      error.mockRestore();
+
+      expect(res.status).toBe(200);
+      expect(mockBuild).toHaveBeenLastCalledWith(
+        expect.objectContaining({ campaign: 'test-archive', archive: null })
+      );
+    });
+
+    it('does not read the archive for the other emails', async () => {
+      mockGetCandidates.mockResolvedValue([candidate]);
+
+      const res = await POST(post({ previewUserId: 'user-1', campaign: 'quick-practice' }));
+
+      expect(res.status).toBe(200);
+      expect(mockArchiveFacets).not.toHaveBeenCalled();
+      expect(mockBuild).toHaveBeenLastCalledWith(
+        expect.objectContaining({ campaign: 'quick-practice', archive: null })
       );
     });
   });
