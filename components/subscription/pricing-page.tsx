@@ -17,6 +17,7 @@ import {
 
 const FREE_FEATURES = [
   '5 AI-generated tests per month',
+  '5 past tournament tests online per month',
   'Access to all practice tests',
   'Basic progress tracking',
   'All Science Olympiad topics',
@@ -25,6 +26,7 @@ const FREE_FEATURES = [
 
 const PRO_FEATURES = [
   'Unlimited AI-generated tests',
+  'Unlimited past tournament tests online',
   'Up to 40 questions per test (free: 10–20)',
   'AI explanations for every answer on your results',
   'Export tests as printable PDFs with answer keys',

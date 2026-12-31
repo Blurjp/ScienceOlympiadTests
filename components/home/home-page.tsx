@@ -1349,8 +1349,8 @@ export default function HomePage({
             </div>
             <CardDescription className="text-base">
               {archive
-                ? `${archive.total.toLocaleString('en-US')} files across ${archive.events} Science Olympiad events, from real tournaments: past tests, answer keys, and answer sheets. Pick an event, season, or tournament and open the originals on Google Drive.`
-                : 'Past Science Olympiad tests, answer keys, and answer sheets from real tournaments. Pick an event, season, or tournament and open the originals on Google Drive.'}
+                ? `${archive.total.toLocaleString('en-US')} files across ${archive.events} Science Olympiad events, from real tournaments: past tests, answer keys, and answer sheets. Pick an event, season, or tournament, then take a test online or open the original on Google Drive.`
+                : 'Past Science Olympiad tests, answer keys, and answer sheets from real tournaments. Pick an event, season, or tournament, then take a test online or open the original on Google Drive.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
@@ -1360,7 +1360,7 @@ export default function HomePage({
                 Browse the Test Archive
               </Button>
             </Link>
-            <span className="text-sm text-gray-500">Free to browse, no sign-in needed.</span>
+            <span className="text-sm text-gray-500">Free to browse. Taking a test online needs a free account.</span>
           </CardContent>
         </Card>
 

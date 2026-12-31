@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { questionAnswerKey } from '@/lib/utils';
+import { OriginalPage } from './original-page';
 
 interface QuestionDisplayProps {
   question: Question;
@@ -55,7 +56,7 @@ export function QuestionDisplay({
       </CardHeader>
 
       <CardContent>
-        <p className="mb-6 text-base leading-relaxed">{question.question}</p>
+        <p className="mb-6 whitespace-pre-line text-base leading-relaxed">{question.question}</p>
 
         {question.type === 'multiple-choice' && question.options && (
           <div className="space-y-3">
@@ -135,6 +136,13 @@ export function QuestionDisplay({
                 <p className="mt-1 text-sm text-gray-900">{key}</p>
               </div>
             )}
+          </div>
+        )}
+
+        {/* While taking the test, the viewer shows the page beside the question */}
+        {showResults && question.source && (
+          <div className="mt-4">
+            <OriginalPage source={question.source} defaultOpen={false} />
           </div>
         )}
 

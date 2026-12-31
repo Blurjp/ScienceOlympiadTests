@@ -44,6 +44,9 @@ export const SEASON_PASS_PRICE_ID = process.env.STRIPE_SEASON_PASS_PRICE_ID || '
 // Free tier monthly AI generation limit
 export const FREE_TIER_MONTHLY_LIMIT = 5;
 
+// Test Archive tests a free account can add for "Take online" each month
+export const FREE_ARCHIVE_TESTS_MONTHLY_LIMIT = 5;
+
 /**
  * Season Pass end date: May 31 of the current competition season.
  * Purchases Jan-May end May 31 of that year; Jun-Dec purchases cover

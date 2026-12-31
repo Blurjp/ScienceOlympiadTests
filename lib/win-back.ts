@@ -206,7 +206,7 @@ function testArchiveCopy(input: WinBackEmailInput, siteUrl: string): CampaignCop
       : ' in one place, by event';
   const paragraphs = [
     `The new Test Archive gathers past tests, answer keys, and answer sheets that tournaments share on Google Drive${size}.`,
-    'Pick an event, season, or tournament, then open the original test and its answer key. It is free and needs no sign-in.',
+    'Pick an event, season, or tournament, then take the test online, timed and scored, or open the original. Browsing is free and needs no sign-in.',
   ];
   return {
     subject: 'Practice with real past Science Olympiad exams',

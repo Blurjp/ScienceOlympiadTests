@@ -6,6 +6,21 @@ export interface Question {
   correctAnswer: string;
   points: number;
   category: string;
+  /** Where the question is printed, for tests converted from the Test Archive. */
+  source?: QuestionSource;
+}
+
+/** Pages of a Drive file, shown on request; no copy of them is stored. */
+export interface QuestionSource {
+  /** Drive file id of the test. */
+  file: string;
+  /** 1-based page the question is printed on. */
+  page: number;
+  pages: number;
+  /** The question cannot be answered without a picture on the page. */
+  figure?: boolean;
+  /** The test's separate image sheet, when the tournament published one. */
+  images?: { file: string; pages: number };
 }
 
 export type Difficulty = 'Invitational' | 'Regional' | 'State' | 'National';

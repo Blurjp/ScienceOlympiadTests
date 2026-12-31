@@ -16,6 +16,8 @@ export interface DriveFile {
   type: DriveFileType;
   event: string | null;
   division: DriveDivision | null;
+  /** Set on a test that has an answer key: its id for "Take online". */
+  onlineId?: string;
 }
 
 export interface DriveTournamentSummary {
@@ -45,6 +47,11 @@ export const DRIVE_TYPE_LABELS: Record<DriveFileType, string> = {
 };
 
 const TYPE_ORDER: DriveFileType[] = ['test', 'key', 'answer_sheet', 'other'];
+
+/** The page that turns a listed test into an online one. */
+export function takeOnlineHref(fileId: string): string {
+  return `/test-archive/take?file=${encodeURIComponent(fileId)}`;
+}
 
 /** "2026" is the 2025-26 season. */
 export function seasonLabel(year: number | null): string {

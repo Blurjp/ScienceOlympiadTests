@@ -1,6 +1,6 @@
 import { createClient, Client, InStatement } from '@libsql/client';
 import crypto from 'crypto';
-import { Test, Question, TestSummary, UserAnswer } from './types';
+import { Test, Question, QuestionSource, TestSummary, UserAnswer } from './types';
 import { normalizeTopic } from './topic-utils';
 import { mapDifficultyForDatabase } from './difficulty';
 import { computeStreaks, type StreakStats } from './streaks';
@@ -208,6 +208,13 @@ async function doInitializeDatabase() {
       FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE
     )
   `);
+
+  // Where an archive question is printed (JSON QuestionSource); null for others
+  try {
+    await database.execute(`ALTER TABLE questions ADD COLUMN source TEXT`);
+  } catch {
+    // Column already exists
+  }
 
   // Create question_options table for multiple choice
   await database.execute(`
@@ -420,8 +427,8 @@ export async function saveTest(
     const question = test.questions[index];
     statements.push({
       sql: `INSERT INTO questions
-        (id, test_id, type, question, correct_answer, points, category, question_order)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, test_id, type, question, correct_answer, points, category, question_order, source)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         question.id,
         test.id,
@@ -430,7 +437,8 @@ export async function saveTest(
         question.correctAnswer,
         question.points,
         question.category,
-        index
+        index,
+        question.source ? JSON.stringify(question.source) : null
       ]
     });
 
@@ -597,7 +605,27 @@ function mapQuestionRow(q: any, optionsByQuestion: Map<string, string[]>): Quest
     points: q.points,
     category: q.category,
     options: optionsByQuestion.has(q.id) ? optionsByQuestion.get(q.id)! : undefined,
+    ...(q.source ? { source: parseQuestionSource(q.source) } : {}),
   };
+}
+
+function parseQuestionSource(json: string): QuestionSource | undefined {
+  try {
+    const source = JSON.parse(json);
+    return typeof source?.file === 'string' && Number.isInteger(source.page) ? source : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** This user's copy of an archive test, by the source it was saved with. */
+export async function getUserTestIdBySource(userId: string, sourceUrl: string): Promise<string | null> {
+  const database = await getDatabase();
+  const { rows } = await database.execute({
+    sql: 'SELECT id FROM tests WHERE user_id = ? AND source_url = ? ORDER BY created_at DESC LIMIT 1',
+    args: [userId, sourceUrl],
+  });
+  return (rows[0]?.id as string | undefined) ?? null;
 }
 
 // --- Test sharing ----------------------------------------------------------
@@ -1601,6 +1629,19 @@ export async function getUserMonthlyAIGenerations(userId: string): Promise<numbe
   });
 
   return (result.rows[0] as any)?.count || 0;
+}
+
+/** Archive tests this user has added this calendar month (see /api/drive-archive/take). */
+export async function getUserMonthlyArchiveTests(userId: string): Promise<number> {
+  const database = await getDatabase();
+  await initializeAnalyticsTables();
+  const { rows } = await database.execute({
+    sql: `SELECT COUNT(*) AS count FROM api_usage
+          WHERE user_id = ? AND endpoint = 'archive-take-online' AND success = 1
+          AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`,
+    args: [userId],
+  });
+  return Number(rows[0]?.count ?? 0);
 }
 
 // Test results operations

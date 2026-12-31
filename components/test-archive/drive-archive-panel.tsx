@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, ExternalLink, FolderOpen } from 'lucide-react';
@@ -8,6 +9,7 @@ import {
   DRIVE_TYPE_LABELS,
   matchesDivision,
   seasonLabel,
+  takeOnlineHref,
   tournamentTitle,
   type DriveEventFiles,
   type DriveTournamentSummary,
@@ -52,6 +54,16 @@ function EventFiles({ groups }: { groups: DriveEventFiles[] }) {
                   <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" />
                   <span className="sr-only"> (opens Google Drive)</span>
                 </a>
+                {file.onlineId && (
+                  <Link
+                    href={takeOnlineHref(file.onlineId)}
+                    prefetch={false}
+                    aria-label={`Take online: ${file.name}`}
+                    className="ml-auto shrink-0 rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                  >
+                    Take online
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -325,7 +337,7 @@ export function DriveArchivePanel() {
       )}
 
       <p className="text-xs text-gray-500">
-        Files stay on each tournament’s own Google Drive. Most of the tournament list comes from the{' '}
+        Files stay on each tournament’s own Google Drive. “Take online” is offered where a test has a clear answer key. Most of the tournament list comes from the{' '}
         <a
           href="https://scioly.org/wiki/Scioly.org:Test_Exchange"
           target="_blank"

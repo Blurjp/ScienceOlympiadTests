@@ -55,7 +55,7 @@ describe('HomePage: Test Archive', () => {
     expect(archiveCard()).toHaveTextContent(
       '13,414 files across 53 Science Olympiad events, from real tournaments'
     );
-    expect(archiveCard()).toHaveTextContent('Free to browse, no sign-in needed.');
+    expect(archiveCard()).toHaveTextContent('Free to browse. Taking a test online needs a free account.');
   });
 
   test('reads well without a size, and never shows a zero', async () => {

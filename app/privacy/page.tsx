@@ -350,6 +350,14 @@ export default function PrivacyPage() {
               These logs do not contain any copyrighted material and are retained according to our standard
               data retention policy.
             </p>
+
+            <h4 className="font-semibold mt-4">11.5 Taking Archive Tests Online</h4>
+            <p>
+              &quot;Take online&quot; in the Test Archive works differently from the feature above. When you ask for a
+              test, our AI provider (OpenAI) reads the tournament&apos;s test and answer key from Google Drive. The
+              questions and answers it finds are saved in your account as a private test, and kept so the same file is
+              not read twice. We do not keep the files themselves, and we do not publish the converted test.
+            </p>
           </CardContent>
         </Card>
 

@@ -14,7 +14,7 @@ const canonical = `${getSiteUrl()}/test-archive`;
 export const metadata: Metadata = {
   title: 'Science Olympiad Test Archive: Past Tournament Tests',
   description:
-    'Browse past Science Olympiad tests by season, tournament and event. Open the original tests and answer keys that tournaments share on Google Drive.',
+    'Browse past Science Olympiad tests by season, tournament and event. Take them online, timed and scored, or open the originals that tournaments share on Google Drive.',
   alternates: { canonical },
   openGraph: {
     url: canonical,
@@ -51,8 +51,8 @@ export default async function TestArchiveRoute() {
           </p>
           <h1 className="text-3xl font-bold text-gray-900">Test archive</h1>
           <p className="mt-2 max-w-3xl text-lg leading-relaxed text-gray-600">
-            Real past tournament tests, organized by season, tournament, and event. Each test and
-            answer key opens on the tournament&apos;s own Google Drive.
+            Real past tournament tests, organized by season, tournament, and event. Take a test
+            online, timed and scored, or open the original on the tournament&apos;s own Google Drive.
           </p>
         </header>
 
@@ -89,7 +89,7 @@ export default async function TestArchiveRoute() {
               <Link href="/contact" className="text-blue-700 underline hover:text-blue-900">
                 contact us
               </Link>{' '}
-              to have a test removed. PDFs you turn into online tests are saved privately to your account
+              to have a test removed. Tests you take online are saved privately to your account
               and are never published to the public library.
             </p>
           </div>

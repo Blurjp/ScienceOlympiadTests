@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Test, UserAnswer } from '@/lib/types';
+import { OriginalPage } from './original-page';
 import { QuestionDisplay } from './question-display';
 import { Timer } from './timer';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ export function TestViewer({ test, onSubmit, onBack, initialProgress, onProgress
   }, [userAnswers, currentQuestionIndex, timeRemaining, isTimerRunning, confirmingSubmit]);
 
   const currentQuestion = test.questions[currentQuestionIndex];
+  const source = currentQuestion.source;
   const progress = ((currentQuestionIndex + 1) / test.questions.length) * 100;
 
   const handleAnswerChange = (answer: string) => {
@@ -134,7 +136,7 @@ export function TestViewer({ test, onSubmit, onBack, initialProgress, onProgress
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
-      <div className="mx-auto max-w-4xl px-4">
+      <div className={`mx-auto px-4 ${test.questions.some((q) => q.source) ? 'max-w-7xl' : 'max-w-4xl'}`}>
         {/* Header */}
         <div className="mb-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -173,13 +175,19 @@ export function TestViewer({ test, onSubmit, onBack, initialProgress, onProgress
         </div>
 
         {/* Question */}
-        <div className="mb-6">
+        <div className={source ? 'mb-6 grid items-start gap-6 lg:grid-cols-2' : 'mb-6'}>
           <QuestionDisplay
             question={currentQuestion}
             questionNumber={currentQuestionIndex + 1}
             userAnswer={currentAnswer}
             onAnswerChange={handleAnswerChange}
           />
+          {source && (
+            // On a phone a needed picture comes before the question
+            <div className={`min-w-0 ${source.figure ? 'order-first lg:order-none' : ''}`}>
+              <OriginalPage source={source} />
+            </div>
+          )}
         </div>
 
         {/* Navigation */}

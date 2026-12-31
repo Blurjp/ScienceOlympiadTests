@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [forPdf, setForPdf] = useState(false)
   useEffect(() => {
     const from = new URLSearchParams(window.location.search).get("callbackUrl") ?? ""
-    setForPdf(/^(https?:\/\/[^/]+)?\/(pdf-parser|import)\b/.test(from))
+    setForPdf(/^(https?:\/\/[^/]+)?\/(pdf-parser|import|test-archive\/take)\b/.test(from))
   }, [])
 
   const handleGoogleSignIn = async () => {

@@ -80,7 +80,7 @@ export default async function Page() {
     },
     {
       q: 'Can I practice with real past Science Olympiad exams?',
-      a: 'Yes. The Test Archive lists past tests and answer keys by season, tournament, and event, and opens the originals on each tournament’s own Google Drive. You can also upload a past exam PDF from your computer or a Google Drive link and every question is parsed into an interactive, timed test. The Exam-Inspired Generator also analyzes real exam structures and writes 100% original new questions in the same style.',
+      a: 'Yes. The Test Archive lists past tests and answer keys by season, tournament, and event, and opens the originals on each tournament’s own Google Drive. With a free account you can take many of them online, timed and scored, and add 5 a month (Pro has no monthly limit). You can also upload a past exam PDF from your computer or a Google Drive link and every question is parsed into an interactive, timed test. The Exam-Inspired Generator also analyzes real exam structures and writes 100% original new questions in the same style.',
     },
     {
       q: 'Which Science Olympiad events are covered?',
@@ -137,7 +137,7 @@ export default async function Page() {
       'Pro: printable PDF export — separate question and answer-key files',
       'Pro: AI explanations for every answer on your results',
       'Past exam PDF import',
-      'Test Archive: past tournament tests and answer keys by season, tournament, and event',
+      'Test Archive: past tournament tests by season, tournament, and event, to take online or open as originals',
       'Exam-inspired original test generation',
       'AI answer grading with partial credit',
       'Progress and score tracking',
