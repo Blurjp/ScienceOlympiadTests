@@ -46,14 +46,14 @@ describe('HomePage: Test Archive', () => {
   });
 
   test('links the archive from the intro and from a card that states its size', async () => {
-    await renderHome({ total: 1596, events: 26 });
+    await renderHome({ total: 13414, events: 53 });
 
     const links = screen.getAllByRole('link', { name: /test archive/i });
     expect(links).toHaveLength(2);
     for (const link of links) expect(link).toHaveAttribute('href', '/test-archive');
 
     expect(archiveCard()).toHaveTextContent(
-      '1,596 past exam papers across 26 Science Olympiad events, from real tournaments'
+      '13,414 files across 53 Science Olympiad events, from real tournaments'
     );
     expect(archiveCard()).toHaveTextContent('Free to browse, no sign-in needed.');
   });
@@ -61,7 +61,7 @@ describe('HomePage: Test Archive', () => {
   test('reads well without a size, and never shows a zero', async () => {
     await renderHome(null);
 
-    expect(archiveCard()).toHaveTextContent('Past Science Olympiad exam papers from real tournaments');
+    expect(archiveCard()).toHaveTextContent('Past Science Olympiad tests, answer keys, and answer sheets from real tournaments');
     expect(archiveCard()).not.toHaveTextContent(/\d/);
     expect(screen.getByRole('link', { name: /browse the test archive/i })).toHaveAttribute(
       'href',

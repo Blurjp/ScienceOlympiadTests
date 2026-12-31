@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, ExternalLink, Play, Upload } from 'lucide-react';
@@ -19,6 +20,7 @@ import {
   type ScrapedArchiveFacets,
   type ScrapedEventGroup,
 } from '@/lib/test-archive';
+import { useUrlState } from '@/lib/use-url-state';
 import { DivisionPills, SearchInput, SelectField, type DivisionFilter } from './archive-filters';
 
 type TypeFilter = 'all' | ArchiveFileType;
@@ -49,14 +51,23 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const signedOut = useSession().status === 'unauthenticated';
+  const [searchInput, setSearchInput] = useUrlState<string>('pdfq', '');
+  const [debouncedSearch, setDebouncedSearch] = useState(searchInput.trim());
   // Season and division filters only appear once enough archived files
   // record them (see hasYearFilter / hasDivisionFilter)
-  const [year, setYear] = useState('');
-  const [division, setDivision] = useState<DivisionFilter>('all');
+  const [year, setYear] = useUrlState<string>('pdfseason', '');
+  const [division, setDivision] = useUrlState<DivisionFilter>('pdfdivision', 'all', (v) => v === 'B' || v === 'C');
 
   const [selected, setSelected] = useState<ScrapedEventGroup | null>(null);
+  const [openTopic, setOpenTopic] = useUrlState<string>('pdfevent', '');
+  // Read once the event grid has loaded, without reloading it on each change
+  const openTopicRef = useRef(openTopic);
+  const openEvent = (group: ScrapedEventGroup | null) => {
+    setSelected(group);
+    openTopicRef.current = group?.topic ?? '';
+    setOpenTopic(openTopicRef.current);
+  };
   const [entries, setEntries] = useState<ArchiveEntry[]>([]);
   const [entriesLoading, setEntriesLoading] = useState(false);
   const [entriesError, setEntriesError] = useState<string | null>(null);
@@ -110,6 +121,8 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
       .then((rows) => {
         if (current !== eventsRequestId.current) return;
         setEvents(rows);
+        // Reopen the event the address names, if it still has files
+        setSelected(rows.find((row) => row.topic === openTopicRef.current) ?? null);
       })
       .catch((e: Error) => {
         if (current !== eventsRequestId.current) return;
@@ -217,7 +230,7 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
 
       {selected ? (
         <div className="space-y-4">
-          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={() => setSelected(null)}>
+          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={() => openEvent(null)}>
             <ArrowLeft className="h-4 w-4" />
             All events
           </Button>
@@ -289,6 +302,13 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
             </div>
           )}
 
+          {signedOut && entries.some(isImportableEntry) && (
+            <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+              Opening a PDF is free with no account. Taking one online needs a free account, because the test
+              and your score are saved privately to it. You sign in with Google and come back to that test.
+            </p>
+          )}
+
           <div className="space-y-6">
             {groupedEntries.map((group) => (
               <section key={group.type} aria-labelledby={`archive-type-${group.type}`}>
@@ -314,7 +334,7 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
                           </p>
                           {title && <p className="truncate text-sm text-gray-600">{title}</p>}
                         </div>
-                        <div className="flex shrink-0 items-center gap-2">
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
                           <Badge variant={entry.testType === 'test' ? 'default' : 'outline'}>
                             {TEST_TYPE_LABELS[entry.testType] ?? entry.testType}
                           </Badge>
@@ -325,10 +345,16 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
                             </Button>
                           </a>
                           {isImportableEntry(entry) && (
-                            <Link href={takeOnlineHref(entry)}>
+                            <Link
+                              href={
+                                signedOut
+                                  ? `/login?callbackUrl=${encodeURIComponent(takeOnlineHref(entry))}`
+                                  : takeOnlineHref(entry)
+                              }
+                            >
                               <Button type="button" size="sm" className="gap-2">
                                 {upload ? <Upload className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                                Take online
+                                {signedOut ? 'Sign in to take online' : 'Take online'}
                               </Button>
                             </Link>
                           )}
@@ -393,7 +419,7 @@ export function PdfArchivePanel({ initialFacets }: { initialFacets: ScrapedArchi
               <button
                 key={event.topic}
                 type="button"
-                onClick={() => setSelected(event)}
+                onClick={() => openEvent(event)}
                 className="w-full rounded-lg border border-gray-200 bg-white p-4 text-left transition-colors hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-200"
               >
                 <div className="flex items-start justify-between gap-3">

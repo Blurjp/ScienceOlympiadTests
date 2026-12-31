@@ -5,6 +5,10 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DriveArchivePanel } from '@/components/test-archive/drive-archive-panel';
 
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 const tournaments = [
   { id: 'mit', name: '2026 MIT Invitational C', year: 2026, division: 'C', url: 'https://drive.google.com/drive/folders/mit', files: 2, tests: 1, events: ['Optics'] },
   { id: 'usc', name: '2025 USC Invitational B', year: 2025, division: 'B', url: 'https://drive.google.com/drive/folders/usc', files: 1, tests: 1, events: ['Fossils'] },
@@ -31,6 +35,7 @@ global.fetch = mockFetch as unknown as typeof fetch;
 describe('DriveArchivePanel', () => {
   beforeEach(() => {
     fail = false;
+    window.history.replaceState(null, '', '/test-archive');
   });
 
   test('lists tournaments by season; opening one links each test and key to Drive', async () => {

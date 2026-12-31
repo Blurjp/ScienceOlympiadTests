@@ -1,4 +1,5 @@
-import { getAllTestSummaries, getAvailableTopics, getScrapedArchiveFacets } from '@/lib/database';
+import { getAllTestSummaries, getAvailableTopics } from '@/lib/database';
+import { getDriveArchiveTotals } from '@/lib/drive-archive-data';
 import HomePage from '@/components/home/home-page';
 import { DEFAULT_TOPICS } from '@/lib/default-topics';
 import { JsonLd } from '@/components/seo/json-ld';
@@ -38,12 +39,6 @@ export default async function Page() {
   // own private tests via the client-side /api/tests fetch on mount.
   let tests: Awaited<ReturnType<typeof getAllTestSummaries>> = [];
   let topics: string[] = [];
-  // Size of the Test Archive for its card. Started before the library loads so
-  // the two run together, and best effort: the card reads without its numbers.
-  const archiveFacets = getScrapedArchiveFacets().catch((error) => {
-    console.error('Failed to load the size of the Test Archive:', error);
-    return null;
-  });
   try {
     [tests, topics] = await Promise.all([
       getAllTestSummaries(),
@@ -53,8 +48,8 @@ export default async function Page() {
     console.error('Failed to load initial data:', error);
   }
   const initialTests = tests.slice(0, SSR_TEST_CARD_LIMIT);
-  const facets = await archiveFacets;
-  const archive = facets && facets.total > 0 ? { total: facets.total, events: facets.topics.length } : null;
+  const { files: total, events } = getDriveArchiveTotals();
+  const archive = { total, events };
 
   const base = getSiteUrl();
 
@@ -85,7 +80,7 @@ export default async function Page() {
     },
     {
       q: 'Can I practice with real past Science Olympiad exams?',
-      a: 'Yes. The Test Archive gathers past exam papers from the scioly.org Test Exchange Archive by event, so you can take one online or open the original PDF. You can also upload a past exam PDF from your computer or a Google Drive link and every question is parsed into an interactive, timed test. The Exam-Inspired Generator also analyzes real exam structures and writes 100% original new questions in the same style.',
+      a: 'Yes. The Test Archive lists past tests and answer keys by season, tournament, and event, and opens the originals on each tournament’s own Google Drive. You can also upload a past exam PDF from your computer or a Google Drive link and every question is parsed into an interactive, timed test. The Exam-Inspired Generator also analyzes real exam structures and writes 100% original new questions in the same style.',
     },
     {
       q: 'Which Science Olympiad events are covered?',
@@ -142,7 +137,7 @@ export default async function Page() {
       'Pro: printable PDF export — separate question and answer-key files',
       'Pro: AI explanations for every answer on your results',
       'Past exam PDF import',
-      'Test Archive: past exam papers by event, to take online or open as PDFs',
+      'Test Archive: past tournament tests and answer keys by season, tournament, and event',
       'Exam-inspired original test generation',
       'AI answer grading with partial credit',
       'Progress and score tracking',

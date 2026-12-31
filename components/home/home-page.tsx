@@ -11,6 +11,13 @@ import { ShareTestButton } from '@/components/scioly/share-test-button';
 import { QuickPracticeButton } from '@/components/scioly/quick-practice-button';
 import { ProFeatureModal } from '@/components/subscription/pro-feature-modal';
 import { getActivePromotion, type ActivePromotion } from '@/lib/promotion';
+import {
+  clearUnfinishedTest,
+  loadUnfinishedTest,
+  saveTestProgress,
+  saveUnfinishedTest,
+  type TestProgress,
+} from '@/lib/test-progress';
 import { SEASON_2027_DIVISIONS } from '@/lib/divisions';
 import { daysWord, type StreakStats } from '@/lib/streaks';
 import { DEFAULT_QUICK_PRACTICE_COUNT, requestQuickPractice } from '@/lib/quick-practice';
@@ -341,6 +348,7 @@ export default function HomePage({
   // Listen for custom event from HomeNavLink to reset view
   useEffect(() => {
     const handleResetHomeView = () => {
+      clearUnfinishedTest();
       setCurrentView('browse');
       setSelectedTest(null);
       setUserAnswers([]);
@@ -531,11 +539,27 @@ export default function HomePage({
       setStartingTestId(null);
     }
 
+    saveUnfinishedTest(fullTest);
+    setResumed(null);
     setSelectedTest(fullTest);
     setUserAnswers([]);
     setTimeSpent(0);
     setCurrentView('test');
   };
+
+  // Where a test interrupted by a refresh left off
+  const [resumed, setResumed] = useState<TestProgress | null>(null);
+  useEffect(() => {
+    // A link that starts another test wins
+    if (['test', 'mistakes', 'quick', 'inspired'].some((key) => searchParams.get(key))) return;
+    const saved = loadUnfinishedTest();
+    if (!saved) return;
+    setResumed(saved.progress);
+    setSelectedTest(saved.test);
+    setCurrentView('test');
+    // Once, when the page loads
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Deep link from public per-test pages: /?test=<id> jumps straight into
   // the timed test. A private test needs the `share` token its owner sent.
@@ -618,6 +642,7 @@ export default function HomePage({
   }, [searchParams, router]);
 
   const handleSubmitTest = (answers: UserAnswer[], timeSpent: number) => {
+    clearUnfinishedTest();
     setUserAnswers(answers);
     setTimeSpent(timeSpent);
     setCurrentView('results');
@@ -631,6 +656,7 @@ export default function HomePage({
 
   const handleBackToHome = () => {
     // Reset state to go back to browse view
+    clearUnfinishedTest();
     setCurrentView('browse');
     setSelectedTest(null);
     setUserAnswers([]);
@@ -857,6 +883,8 @@ export default function HomePage({
         )}
         <TestViewer
           test={selectedTest}
+          initialProgress={resumed}
+          onProgress={(progress) => saveTestProgress(selectedTest.id, progress)}
           onSubmit={handleSubmitTest}
           onBack={handleBackToHome}
         />
@@ -1312,7 +1340,7 @@ export default function HomePage({
           </CardContent>
         </Card>
 
-        {/* Test Archive: past exam papers from the scioly.org Test Exchange Archive, by event */}
+        {/* Test Archive: tests and keys that tournaments share on Google Drive */}
         <Card className="mb-8 border-teal-200 bg-gradient-to-r from-teal-50 to-cyan-50">
           <CardHeader className="pb-4">
             <div className="flex items-center gap-2">
@@ -1321,8 +1349,8 @@ export default function HomePage({
             </div>
             <CardDescription className="text-base">
               {archive
-                ? `${archive.total.toLocaleString('en-US')} past exam papers across ${archive.events} Science Olympiad events, from real tournaments: tests, answer keys, and answer sheets. Pick your event, take a test online, or open the original PDF.`
-                : 'Past Science Olympiad exam papers from real tournaments: tests, answer keys, and answer sheets. Pick your event, take a test online, or open the original PDF.'}
+                ? `${archive.total.toLocaleString('en-US')} files across ${archive.events} Science Olympiad events, from real tournaments: past tests, answer keys, and answer sheets. Pick an event, season, or tournament and open the originals on Google Drive.`
+                : 'Past Science Olympiad tests, answer keys, and answer sheets from real tournaments. Pick an event, season, or tournament and open the originals on Google Drive.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">

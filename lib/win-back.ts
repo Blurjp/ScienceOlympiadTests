@@ -205,8 +205,8 @@ function testArchiveCopy(input: WinBackEmailInput, siteUrl: string): CampaignCop
       ? ` in one place: ${input.archive.total.toLocaleString('en-US')} files across ${input.archive.events} Science Olympiad events`
       : ' in one place, by event';
   const paragraphs = [
-    `The new Test Archive gathers past exam papers from the scioly.org Test Exchange Archive${size}. It holds tests, answer keys, and answer sheets from invitationals, regionals, states, and nationals.`,
-    'Pick your event to browse its papers, take a test online, or open the original PDF. Browsing is free and needs no sign-in.',
+    `The new Test Archive gathers past tests, answer keys, and answer sheets that tournaments share on Google Drive${size}.`,
+    'Pick an event, season, or tournament, then open the original test and its answer key. It is free and needs no sign-in.',
   ];
   return {
     subject: 'Practice with real past Science Olympiad exams',

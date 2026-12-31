@@ -16,7 +16,7 @@ export default function Footer() {
             </span>
           </div>
 
-          <div className="flex items-center space-x-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Link
               href="/events"
               className="text-sm text-gray-600 hover:text-blue-600 transition-colors"

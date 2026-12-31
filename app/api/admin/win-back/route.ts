@@ -8,9 +8,9 @@ import {
   recordWinBackEmail,
   getRecentWinBackEmails,
   getRecentFeedback,
-  getScrapedArchiveFacets,
   WinBackCandidate,
 } from '@/lib/database';
+import { getDriveArchiveTotals } from '@/lib/drive-archive-data';
 import {
   buildWinBackEmail,
   createUnsubscribeToken,
@@ -85,17 +85,11 @@ async function buildAudience(inactiveDays: number, cooldownDays: number, limit: 
   return { enriched, publicTests };
 }
 
-/** The Test Archive's size, which only the Test Archive email states. Best
- * effort: without it that email leaves the numbers out. */
-async function archiveSize(campaign: WinBackCampaign): Promise<ArchiveSize> {
+/** The Test Archive's size, which only the Test Archive email states. */
+function archiveSize(campaign: WinBackCampaign): ArchiveSize {
   if (campaign !== 'test-archive') return null;
-  try {
-    const facets = await getScrapedArchiveFacets();
-    return facets.total > 0 ? { total: facets.total, events: facets.topics.length } : null;
-  } catch (error) {
-    console.error('Win-back: could not read the size of the Test Archive:', error);
-    return null;
-  }
+  const { files, events } = getDriveArchiveTotals();
+  return { total: files, events };
 }
 
 /** The email one audience member would get in this campaign. */

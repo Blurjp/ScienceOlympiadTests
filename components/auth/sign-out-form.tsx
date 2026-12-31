@@ -5,6 +5,7 @@
 // on the next page load (Google policy: auto-select must stay off until the
 // user interacts once again).
 
+import { clearUnfinishedTest } from "@/lib/test-progress"
 import { disableGoogleAutoSelect } from "./one-tap"
 
 export function SignOutForm({
@@ -15,7 +16,10 @@ export function SignOutForm({
   children: React.ReactNode
 }) {
   return (
-    <form action={action} onSubmit={disableGoogleAutoSelect}>
+    <form action={action} onSubmit={() => {
+        clearUnfinishedTest()
+        disableGoogleAutoSelect()
+      }}>
       {children}
     </form>
   )

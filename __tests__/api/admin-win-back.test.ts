@@ -12,7 +12,10 @@ jest.mock('@/lib/database', () => ({
   recordWinBackEmail: jest.fn(),
   getRecentWinBackEmails: jest.fn().mockResolvedValue([]),
   getRecentFeedback: jest.fn().mockResolvedValue([]),
-  getScrapedArchiveFacets: jest.fn(),
+}));
+
+jest.mock('@/lib/drive-archive-data', () => ({
+  getDriveArchiveTotals: () => ({ tournaments: 225, files: 13414, events: 53 }),
 }));
 
 jest.mock('@/auth', () => ({
@@ -32,7 +35,6 @@ jest.mock('@/lib/win-back', () => ({
 import {
   getWinBackCandidates,
   recordWinBackEmail,
-  getScrapedArchiveFacets,
 } from '@/lib/database';
 import { sendEmailViaResend, buildWinBackEmail } from '@/lib/win-back';
 
@@ -40,7 +42,6 @@ const mockGetCandidates = getWinBackCandidates as jest.MockedFunction<typeof get
 const mockRecord = recordWinBackEmail as jest.MockedFunction<typeof recordWinBackEmail>;
 const mockSend = sendEmailViaResend as jest.MockedFunction<typeof sendEmailViaResend>;
 const mockBuild = buildWinBackEmail as jest.MockedFunction<typeof buildWinBackEmail>;
-const mockArchiveFacets = getScrapedArchiveFacets as jest.Mock;
 
 const candidate = {
   id: 'user-1',
@@ -310,19 +311,11 @@ describe('/api/admin/win-back', () => {
 
     it('renders, sends, and records the Test Archive email with the archive size', async () => {
       mockGetCandidates.mockResolvedValue([candidate]);
-      mockArchiveFacets.mockResolvedValue({
-        topics: ['Astronomy', 'Botany'],
-        total: 1596,
-        years: [],
-        divisions: [],
-        withYear: 0,
-        withDivision: 0,
-      });
 
       const preview = await POST(post({ previewUserId: 'user-1', campaign: 'test-archive' }));
       expect((await preview.json()).campaign).toBe('test-archive');
       expect(mockBuild).toHaveBeenLastCalledWith(
-        expect.objectContaining({ campaign: 'test-archive', archive: { total: 1596, events: 2 } })
+        expect.objectContaining({ campaign: 'test-archive', archive: { total: 13414, events: 53 } })
       );
 
       const sent = await POST(post({ dryRun: false, campaign: 'test-archive' }));
@@ -333,27 +326,12 @@ describe('/api/admin/win-back', () => {
       );
     });
 
-    it('still sends the Test Archive email, without its numbers, if the archive cannot be read', async () => {
-      mockGetCandidates.mockResolvedValue([candidate]);
-      mockArchiveFacets.mockRejectedValue(new Error('database is offline'));
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-      const res = await POST(post({ previewUserId: 'user-1', campaign: 'test-archive' }));
-      error.mockRestore();
-
-      expect(res.status).toBe(200);
-      expect(mockBuild).toHaveBeenLastCalledWith(
-        expect.objectContaining({ campaign: 'test-archive', archive: null })
-      );
-    });
-
-    it('does not read the archive for the other emails', async () => {
+    it('leaves the archive size out of the other emails', async () => {
       mockGetCandidates.mockResolvedValue([candidate]);
 
       const res = await POST(post({ previewUserId: 'user-1', campaign: 'quick-practice' }));
 
       expect(res.status).toBe(200);
-      expect(mockArchiveFacets).not.toHaveBeenCalled();
       expect(mockBuild).toHaveBeenLastCalledWith(
         expect.objectContaining({ campaign: 'quick-practice', archive: null })
       );

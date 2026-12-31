@@ -194,7 +194,7 @@ describe('buildWinBackEmail: the campaigns for the new features', () => {
     it('leaves the numbers out when the size is unknown, rather than making them up', () => {
       const email = buildWinBackEmail({ ...base, campaign: 'test-archive', archive: null });
 
-      expect(email.html).toContain('in one place, by event');
+      expect(email.html).toContain('share on Google Drive in one place, by event');
       expect(email.html).not.toContain('undefined');
       expect(email.html).not.toContain('NaN');
       expect(email.html).not.toContain('0 files');

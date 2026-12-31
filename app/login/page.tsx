@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { signIn } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,6 +8,12 @@ import { Chrome, Loader2 } from "lucide-react"
 
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
+  // Someone sent here from a PDF should be told why
+  const [forPdf, setForPdf] = useState(false)
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get("callbackUrl") ?? ""
+    setForPdf(/^(https?:\/\/[^/]+)?\/(pdf-parser|import)\b/.test(from))
+  }, [])
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true)
@@ -32,7 +38,9 @@ export default function LoginPage() {
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-3xl font-bold">Welcome</CardTitle>
           <CardDescription>
-            Sign in to access your Science Olympiad tests and track your progress
+            {forPdf
+              ? "Sign in to turn this PDF into a timed practice test. It is saved privately to your account, and you will come back to it after signing in."
+              : "Sign in to access your Science Olympiad tests and track your progress"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

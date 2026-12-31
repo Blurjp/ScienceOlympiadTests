@@ -13,6 +13,7 @@ import {
   type DriveTournamentSummary,
 } from '@/lib/drive-archive';
 import { divisionLabel } from '@/lib/test-archive';
+import { useUrlState } from '@/lib/use-url-state';
 import { DivisionPills, SearchInput, SelectField, type DivisionFilter } from './archive-filters';
 
 const PAGE_SIZE = 40;
@@ -170,10 +171,10 @@ export function DriveArchivePanel() {
   const [tournaments, setTournaments] = useState<DriveTournamentSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [search, setSearch] = useState('');
-  const [year, setYear] = useState('');
-  const [event, setEvent] = useState('');
-  const [division, setDivision] = useState<DivisionFilter>('all');
+  const [search, setSearch] = useUrlState<string>('q', '');
+  const [year, setYear] = useUrlState<string>('season', '');
+  const [event, setEvent] = useUrlState<string>('event', '');
+  const [division, setDivision] = useUrlState<DivisionFilter>('division', 'all', (v) => v === 'B' || v === 'C');
   const [limit, setLimit] = useState(PAGE_SIZE);
   /** Files of the chosen event; null while none is chosen or it is loading. */
   const [byTournament, setByTournament] = useState<Record<string, DriveEventFiles[]> | null>(null);

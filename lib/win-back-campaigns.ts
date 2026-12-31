@@ -25,7 +25,7 @@ export const WIN_BACK_CAMPAIGNS: readonly WinBackCampaignInfo[] = [
     id: 'test-archive',
     label: 'Test Archive',
     description:
-      'Announces the Test Archive: past exam papers by event, to take online or open as PDFs.',
+      'Announces the Test Archive: past tournament tests and answer keys, on Google Drive.',
   },
   {
     id: 'quick-practice',

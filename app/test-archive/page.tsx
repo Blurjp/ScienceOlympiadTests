@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Info } from 'lucide-react';
 import { getSiteUrl } from '@/lib/site';
 import { slugifyTopic } from '@/lib/event-pages';
-import { getPublicTestFacets, getScrapedArchiveFacets } from '@/lib/database';
+import { getScrapedArchiveFacets } from '@/lib/database';
 import { getDriveArchiveTotals } from '@/lib/drive-archive-data';
 import { TestArchivePage } from '@/components/test-archive/test-archive-page';
 
@@ -14,7 +14,7 @@ const canonical = `${getSiteUrl()}/test-archive`;
 export const metadata: Metadata = {
   title: 'Science Olympiad Test Archive: Past Tournament Tests',
   description:
-    'Browse past Science Olympiad tests by season, tournament and event. Take past exams online as timed practice tests, or open the original tests and answer keys that tournaments share.',
+    'Browse past Science Olympiad tests by season, tournament and event. Open the original tests and answer keys that tournaments share on Google Drive.',
   alternates: { canonical },
   openGraph: {
     url: canonical,
@@ -31,17 +31,15 @@ export const metadata: Metadata = {
 
 export default async function TestArchiveRoute() {
   // Facets are read server-side so the page ships with real, crawler-visible
-  // coverage text and both tabs skip their first request. Public rows only.
-  let online: Awaited<ReturnType<typeof getPublicTestFacets>> | null = null;
+  // coverage text and the older archive skips its first request.
   let pdf: Awaited<ReturnType<typeof getScrapedArchiveFacets>> | null = null;
   try {
-    [online, pdf] = await Promise.all([getPublicTestFacets(), getScrapedArchiveFacets()]);
+    pdf = await getScrapedArchiveFacets();
   } catch (error) {
     console.error('Failed to load test archive facets:', error);
   }
 
   const topics = pdf?.topics ?? [];
-  const totalFiles = pdf?.total ?? 0;
   const drive = getDriveArchiveTotals();
 
   return (
@@ -53,19 +51,18 @@ export default async function TestArchiveRoute() {
           </p>
           <h1 className="text-3xl font-bold text-gray-900">Test archive</h1>
           <p className="mt-2 max-w-3xl text-lg leading-relaxed text-gray-600">
-            Take past tournament tests online, or open the original tests and answer keys on each
-            tournament&apos;s Google Drive, organized by season, tournament, and event.
+            Real past tournament tests, organized by season, tournament, and event. Each test and
+            answer key opens on the tournament&apos;s own Google Drive.
           </p>
         </header>
 
-        <TestArchivePage initialFacets={{ online, pdf }} />
+        <TestArchivePage initialFacets={pdf} />
 
         {topics.length > 0 && (
           <section className="mt-12 rounded-lg border border-gray-200 bg-white p-6">
-            <h2 className="text-xl font-semibold text-gray-900">Events in the archive</h2>
+            <h2 className="text-xl font-semibold text-gray-900">Study guides by event</h2>
             <p className="mt-1 text-sm text-gray-600">
-              {topics.length} events with {totalFiles.toLocaleString()} archived past tests and answer keys.
-              Each links to its study guide and AI practice tests.
+              Each event links to its study guide and AI practice tests.
             </p>
             <ul className="mt-4 flex flex-wrap gap-2">
               {topics.map((topic) => (
@@ -92,7 +89,7 @@ export default async function TestArchiveRoute() {
               <Link href="/contact" className="text-blue-700 underline hover:text-blue-900">
                 contact us
               </Link>{' '}
-              to have a test removed. Tests you take online are saved privately to your account
+              to have a test removed. PDFs you turn into online tests are saved privately to your account
               and are never published to the public library.
             </p>
           </div>

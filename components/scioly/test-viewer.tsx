@@ -8,23 +8,42 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { ChevronLeft, ChevronRight, CheckCircle } from 'lucide-react';
 import { ExportPdfButton } from './export-pdf-button';
+import type { TestProgress } from '@/lib/test-progress';
 
 interface TestViewerProps {
   test: Test;
   onSubmit: (answers: UserAnswer[], timeSpent: number) => void;
   onBack: () => void;
+  /** Where an interrupted attempt left off. Read once, on mount. */
+  initialProgress?: TestProgress | null;
+  /** Called on mount and whenever an answer, the question or the clock changes. */
+  onProgress?: (progress: TestProgress) => void;
 }
 
-export function TestViewer({ test, onSubmit, onBack }: TestViewerProps) {
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [userAnswers, setUserAnswers] = useState<UserAnswer[]>([]);
-  const [timeRemaining, setTimeRemaining] = useState(test.totalTime);
-  const [isTimerRunning, setIsTimerRunning] = useState(true);
+export function TestViewer({ test, onSubmit, onBack, initialProgress, onProgress }: TestViewerProps) {
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(initialProgress?.questionIndex ?? 0);
+  const [userAnswers, setUserAnswers] = useState<UserAnswer[]>(initialProgress?.answers ?? []);
+  const [timeRemaining, setTimeRemaining] = useState(initialProgress?.timeRemaining ?? test.totalTime);
+  const [isTimerRunning, setIsTimerRunning] = useState(initialProgress?.isTimerRunning ?? true);
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const timerBeforePrompt = useRef(true);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const keepWorkingRef = useRef<HTMLButtonElement>(null);
   const returnFocusToSubmit = useRef(false);
+
+  const reportProgress = useRef(onProgress);
+  useEffect(() => {
+    reportProgress.current = onProgress;
+  }, [onProgress]);
+  useEffect(() => {
+    reportProgress.current?.({
+      answers: userAnswers,
+      questionIndex: currentQuestionIndex,
+      timeRemaining,
+      // The submit prompt stops the clock; a refresh there must not leave it stopped
+      isTimerRunning: confirmingSubmit ? timerBeforePrompt.current : isTimerRunning,
+    });
+  }, [userAnswers, currentQuestionIndex, timeRemaining, isTimerRunning, confirmingSubmit]);
 
   const currentQuestion = test.questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / test.questions.length) * 100;

@@ -62,10 +62,11 @@ export function getDriveTournaments(): DriveTournamentSummary[] {
   return summaries;
 }
 
-export function getDriveArchiveTotals(): { tournaments: number; files: number } {
+export function getDriveArchiveTotals(): { tournaments: number; files: number; events: number } {
   return {
     tournaments: archive.tournaments.length,
     files: archive.tournaments.reduce((sum, t) => sum + t.files.length, 0),
+    events: new Set(getDriveTournaments().flatMap((t) => t.events)).size,
   };
 }
 

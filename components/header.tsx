@@ -2,15 +2,16 @@ import { auth, signOut } from "@/auth"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { User, LogOut, Upload, Crown, MessageCircle, History, Archive } from "lucide-react"
+import { User, LogOut, Upload, Crown, History } from "lucide-react"
 import { HomeNavLink, HomeLogo } from "./home-nav-link"
+import { MobileMenu } from "./mobile-menu"
 import { SignOutForm } from "./auth/sign-out-form"
 
 export default async function Header() {
   const session = await auth()
 
   return (
-    <header className="border-b bg-white shadow-sm">
+    <header className="relative border-b bg-white shadow-sm">
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center space-x-8">
@@ -63,32 +64,7 @@ export default async function Header() {
             </nav>
           </div>
 
-          <div className="flex items-center space-x-4">
-            {/* Test archive link for small screens (desktop uses the nav above) */}
-            <Link
-              href="/test-archive"
-              aria-label="Test archive of past tournament tests"
-              className="md:hidden text-gray-700 hover:text-blue-600 transition-colors"
-            >
-              <Archive className="w-5 h-5" />
-            </Link>
-            {/* Contact link for small screens (desktop uses the nav above) */}
-            <Link
-              href="/contact"
-              aria-label="Contact us"
-              className="md:hidden text-gray-700 hover:text-blue-600 transition-colors"
-            >
-              <MessageCircle className="w-5 h-5" />
-            </Link>
-            {session && (
-              <Link
-                href="/history"
-                aria-label="Your test history and grades"
-                className="md:hidden text-gray-700 hover:text-blue-600 transition-colors"
-              >
-                <History className="w-5 h-5" />
-              </Link>
-            )}
+          <div className="flex items-center space-x-2 sm:space-x-4">
             {session?.user ? (
               <>
                 <Link href="/profile">
@@ -119,7 +95,8 @@ export default async function Header() {
                   }}
                 >
                   <Button variant="outline" size="sm" type="submit">
-                    <LogOut className="w-4 h-4 mr-2" />
+                    <LogOut className="w-4 h-4 sm:mr-2" aria-hidden="true" />
+                    <span className="sr-only sm:hidden">Sign Out</span>
                     <span className="hidden sm:inline">Sign Out</span>
                   </Button>
                 </SignOutForm>
@@ -132,6 +109,7 @@ export default async function Header() {
                 </Button>
               </Link>
             )}
+            <MobileMenu signedIn={!!session} />
           </div>
         </div>
       </div>
