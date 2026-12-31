@@ -1,0 +1,1919 @@
+{
+  "collectedAt": "2026-12-31",
+  "attribution": "Tournament list from the Scioly.org Wiki Test Exchange (CC Attribution); additional links from tournament host pages. Files belong to their tournaments.",
+  "attributionUrl": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+  "tournaments": [
+    {
+      "name": "2026 Archimedean Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1Xh4UbVG8ZGdCzP8kFXmW8ZXTcfheVc9Z",
+      "driveId": "1Xh4UbVG8ZGdCzP8kFXmW8ZXTcfheVc9Z",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Brown Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/16NfeohCw0Yqf9bbdFdfAOA4t16CaEIL7",
+      "driveId": "16NfeohCw0Yqf9bbdFdfAOA4t16CaEIL7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Carmel Valley Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/19JMb80xlRVCXSTJXGLV_ew-iTnTemtJ7",
+      "driveId": "19JMb80xlRVCXSTJXGLV_ew-iTnTemtJ7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Columbia Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1OT6fuhvHQPLN3SKk7XGUwKkxeNKLf1_R",
+      "driveId": "1OT6fuhvHQPLN3SKk7XGUwKkxeNKLf1_R",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 CSE (Captains Summer Exchange) C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/10PveYovCgCFrvqiCZswZkDJZoRfIyCb7",
+      "driveId": "10PveYovCgCFrvqiCZswZkDJZoRfIyCb7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Golden Gate Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1R4-rizgBfz9k972vPsltEHWeeBXnggYh",
+      "driveId": "1R4-rizgBfz9k972vPsltEHWeeBXnggYh",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Greenbrier Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1-n-sSK5aXJrBMQ5JZrOcAKXTdLnIz2Dt",
+      "driveId": "1-n-sSK5aXJrBMQ5JZrOcAKXTdLnIz2Dt",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 GullSO Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1rgYOuLSE0nN4YiokMhNHmRTtzo2EBsHw",
+      "driveId": "1rgYOuLSE0nN4YiokMhNHmRTtzo2EBsHw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Hawk and Hornet Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1cZVE8xtgVZrh8nOsyyZMenTw8cvatutz",
+      "driveId": "1cZVE8xtgVZrh8nOsyyZMenTw8cvatutz",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 HylasSO Satellite B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1tNfKMSa9h-pdhwhhx_88I-JU5prgoJGV",
+      "driveId": "1tNfKMSa9h-pdhwhhx_88I-JU5prgoJGV",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Jordan Invitational",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/13K4h2pRSpG-XAnsNHw0hePqtAKqlqViJ",
+      "driveId": "13K4h2pRSpG-XAnsNHw0hePqtAKqlqViJ",
+      "source": "https://www.jordanhighscioly.com/jsoinvitational",
+      "hostPage": "https://www.jordanhighscioly.com/jsoinvitational"
+    },
+    {
+      "name": "2026 Jordan Invitational",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1LeU1ucgktBhvvNdlyXsIEfwR_M0IZRZM",
+      "driveId": "1LeU1ucgktBhvvNdlyXsIEfwR_M0IZRZM",
+      "source": "https://www.jordanhighscioly.com/jsoinvitational",
+      "hostPage": "https://www.jordanhighscioly.com/jsoinvitational"
+    },
+    {
+      "name": "2026 Kentuckiana Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://sites.google.com/jefferson.kyschools.us/scioly-ky-in-invite/tests-keys",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Mason Invitational",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1dsU864uhwI4EWvA78KGB6C3WEcrBlPhc",
+      "driveId": "1dsU864uhwI4EWvA78KGB6C3WEcrBlPhc",
+      "source": "https://www.masonscioly.org/archive.html",
+      "hostPage": "https://www.masonscioly.org/archive.html"
+    },
+    {
+      "name": "2026 Milpitas Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1I0FY-FRoe1s582k1-r7GiIevoCegeLW5",
+      "driveId": "1I0FY-FRoe1s582k1-r7GiIevoCegeLW5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 MIT Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1_45wLrlBYvAtD8IqfcMET4_IsO7gu1e7",
+      "driveId": "1_45wLrlBYvAtD8IqfcMET4_IsO7gu1e7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://scioly.mit.edu/archives"
+    },
+    {
+      "name": "2026 Monta Vista Invitational",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1cdBkRkVlnz7CfUBNg6LGT7JGF0sGeMqC",
+      "driveId": "1cdBkRkVlnz7CfUBNg6LGT7JGF0sGeMqC",
+      "source": "https://mvso.club/archive",
+      "hostPage": "https://mvso.club/archive"
+    },
+    {
+      "name": "2026 Monta Vista Invitational",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/18EEYOFU5VSexWWFIsnahTSMoHc7bMwb-",
+      "driveId": "18EEYOFU5VSexWWFIsnahTSMoHc7bMwb-",
+      "source": "https://mvso.club/archive",
+      "hostPage": "https://mvso.club/archive"
+    },
+    {
+      "name": "2026 Monta Vista Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1jV4llwlWYd8_lxoPWyw2oE7IJxFQMko0",
+      "driveId": "1jV4llwlWYd8_lxoPWyw2oE7IJxFQMko0",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Northview Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1twXDpWKFKFqNzL8tZzLlpJo4hhR6NYnP",
+      "driveId": "1twXDpWKFKFqNzL8tZzLlpJo4hhR6NYnP",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Pembroke Hill Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/18_JSo5INjEBEKjrAcYtpdyQOgxTrPj3E",
+      "driveId": "18_JSo5INjEBEKjrAcYtpdyQOgxTrPj3E",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Penn Invitational",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1H9BsJ2sCr8GZDDRi7lNQTK_kMy7zy-ZA",
+      "driveId": "1H9BsJ2sCr8GZDDRi7lNQTK_kMy7zy-ZA",
+      "source": "https://pennscienceolympiad.org/archive",
+      "hostPage": "https://pennscienceolympiad.org/archive"
+    },
+    {
+      "name": "2026 Penn State (SOAPS) Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1f0zivCCd3M8WaeLuE2biguZzn0282gS5",
+      "driveId": "1f0zivCCd3M8WaeLuE2biguZzn0282gS5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Princeton Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1_Eq1W3KQ-o1WKK6Ifhav2fpn4TLJzryw",
+      "driveId": "1_Eq1W3KQ-o1WKK6Ifhav2fpn4TLJzryw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Purdue University Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1a73BgVxk-dZ9Ozx6Jd5Pjnb7iaHLr5Kg",
+      "driveId": "1a73BgVxk-dZ9Ozx6Jd5Pjnb7iaHLr5Kg",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Raleigh Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1bOOdWt9ERFOzXUZ4lgEe4kg1Vhz8gyLd?usp=drive_link",
+      "driveId": "1bOOdWt9ERFOzXUZ4lgEe4kg1Vhz8gyLd",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Rickards Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1V1gDkieyuCFoAHqggnvPB8BlP8ciGnVH",
+      "driveId": "1V1gDkieyuCFoAHqggnvPB8BlP8ciGnVH",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 Seven Lakes Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1fC9f9peKECdrvjwJlBB2uy1bLl4ixx8G",
+      "driveId": "1fC9f9peKECdrvjwJlBB2uy1bLl4ixx8G",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 TAMU Invitational B",
+      "year": 2026,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1nGG6_6WzCwUlhspp9mZZGlVnRLqIf-Ji",
+      "driveId": "1nGG6_6WzCwUlhspp9mZZGlVnRLqIf-Ji",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 UChicago Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1qtDRWZn-9pV57ditCQI1fJjg3b-tJ-gI",
+      "driveId": "1qtDRWZn-9pV57ditCQI1fJjg3b-tJ-gI",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 UCR Highlander Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1Si1tRRWFxhpZmO3IEyA07xAS7aMY7oyX",
+      "driveId": "1Si1tRRWFxhpZmO3IEyA07xAS7aMY7oyX",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 UGA Invitational C",
+      "year": 2026,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1sqOQPNkJKrCCGT00IyV7sZWeaYqyuzm0",
+      "driveId": "1sqOQPNkJKrCCGT00IyV7sZWeaYqyuzm0",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 University of Michigan Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/17__7G25lJQvYicgyNG8dvRdo_d91thPH",
+      "driveId": "17__7G25lJQvYicgyNG8dvRdo_d91thPH",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2026 USC Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1FU-fEdq3SsbOs2V5aonza-8zysrNwM1H",
+      "driveId": "1FU-fEdq3SsbOs2V5aonza-8zysrNwM1H",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://socalscioly.org/?page=USC-Invitational&tab=tournaments"
+    },
+    {
+      "name": "2026 UT Austin Invitational",
+      "year": 2026,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1bl3QCGL0xQSJA3F6VVobA7egREIaX3AC",
+      "driveId": "1bl3QCGL0xQSJA3F6VVobA7egREIaX3AC",
+      "source": "https://www.atxscioly.org/resources",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2026 UT Austin Regional",
+      "year": 2026,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1kXwutQt0_cOPYm3K0BSfHjbjh4GhpTOX",
+      "driveId": "1kXwutQt0_cOPYm3K0BSfHjbjh4GhpTOX",
+      "source": "https://www.atxscioly.org/resources",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2026 UT Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1_GSiCM0_6WLWJIKZFhG9SRD8oFiuUzJ4",
+      "driveId": "1_GSiCM0_6WLWJIKZFhG9SRD8oFiuUzJ4",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2026 Washington University Invitational B/C",
+      "year": 2026,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1qBZu6lkPf5rE7jnCEkZvlsMHxEDHR5Qw",
+      "driveId": "1qBZu6lkPf5rE7jnCEkZvlsMHxEDHR5Qw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Brown University Invitational B",
+      "year": 2025,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1NL86PYG1ZBm1-AEKFwdG8t00iUGBEpOl",
+      "driveId": "1NL86PYG1ZBm1-AEKFwdG8t00iUGBEpOl",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.brownscioly.com/2025-tournament"
+    },
+    {
+      "name": "2025 Brown University Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1Ci0C62oIbeLmZOQ_S5QGYibYA_ZxZo2e",
+      "driveId": "1Ci0C62oIbeLmZOQ_S5QGYibYA_ZxZo2e",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.brownscioly.com/2025-tournament"
+    },
+    {
+      "name": "2025 Carnegie Mellon University (CMU) Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1rbMt2ccqi6P3pGNOBBqm0shcshxcFibw",
+      "driveId": "1rbMt2ccqi6P3pGNOBBqm0shcshxcFibw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 CarSO (UNC) Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1pmMKZCNCSRvzjMz6yJJX08yyFJqqUk6p",
+      "driveId": "1pmMKZCNCSRvzjMz6yJJX08yyFJqqUk6p",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Columbia University Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1cG61YoOH9sgUxEU4I0yiN3huv_4G3Gnq",
+      "driveId": "1cG61YoOH9sgUxEU4I0yiN3huv_4G3Gnq",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Cornell Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/14c5NZ9tPTkhpj4ESw4A7f6V6SBTbijLy",
+      "driveId": "14c5NZ9tPTkhpj4ESw4A7f6V6SBTbijLy",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 CrabSO Satellite Invitational B",
+      "year": 2025,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/172slQmhCut3ZUVZemBQpSyZGXfMenb7c?usp=sharing",
+      "driveId": "172slQmhCut3ZUVZemBQpSyZGXfMenb7c",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Golden Gate Science Olympiad (GGSO) Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1ooYYbQLM1Y8DDrkVtmTl-grtZbg22A4P",
+      "driveId": "1ooYYbQLM1Y8DDrkVtmTl-grtZbg22A4P",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Harvard University Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1g11ek0PZLM_9x3xZC0bBvf9jhQMKyDFj",
+      "driveId": "1g11ek0PZLM_9x3xZC0bBvf9jhQMKyDFj",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 High Desert Mini B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1O-Xv_ILqCLmkEu_kc8MZ4u6moyQggCKM",
+      "driveId": "1O-Xv_ILqCLmkEu_kc8MZ4u6moyQggCKM",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 High Desert Satellite B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/18BTa-l6MYxlHtCVtAdMpsVIKFNPyebRk",
+      "driveId": "18BTa-l6MYxlHtCVtAdMpsVIKFNPyebRk",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Jordan Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1qJGqTUQy5wRe15NDxyrTcWCCBBJJKtHA",
+      "driveId": "1qJGqTUQy5wRe15NDxyrTcWCCBBJJKtHA",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Mira Loma Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1xiidJnV532C6kJ2ZK9brqu-XqoUO-SWQ",
+      "driveId": "1xiidJnV532C6kJ2ZK9brqu-XqoUO-SWQ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 MIT Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/14a4cVDPXjLcyn97PnPNmh9nXc5B7rvIw",
+      "driveId": "14a4cVDPXjLcyn97PnPNmh9nXc5B7rvIw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://scioly.mit.edu/archives"
+    },
+    {
+      "name": "2025 Princeton University Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1DqyyQI0j7aR-DQ5gAO5CbuVaSedHFsjX",
+      "driveId": "1DqyyQI0j7aR-DQ5gAO5CbuVaSedHFsjX",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Purdue University Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1dOShoe9xFn0WOxvvlmdej2qJaKDqJtuj",
+      "driveId": "1dOShoe9xFn0WOxvvlmdej2qJaKDqJtuj",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Sierra Vista Invitational B",
+      "year": 2025,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1-sadF0VSJON3IMnLbh985W6eWCbMFzZz",
+      "driveId": "1-sadF0VSJON3IMnLbh985W6eWCbMFzZz",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 SOAPS (Science Olympiad at Penn State) Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1OML-ZgbV12_9CWKDCtjMhsQ1HuppWYu3",
+      "driveId": "1OML-ZgbV12_9CWKDCtjMhsQ1HuppWYu3",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 SOUP (UPenn) C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1aUVSo-q37Q4r4jIEo7u4dC_SFTNEhtUQ",
+      "driveId": "1aUVSo-q37Q4r4jIEo7u4dC_SFTNEhtUQ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://pennscienceolympiad.org/archive"
+    },
+    {
+      "name": "2025 Texas A&M Invitational B",
+      "year": 2025,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1IDizVjKY653tirK8mXY2nr8v6vULSigj",
+      "driveId": "1IDizVjKY653tirK8mXY2nr8v6vULSigj",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Triton (UCSD) Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1ebGfMbno4w_onAaER4weiSiCK-v69662",
+      "driveId": "1ebGfMbno4w_onAaER4weiSiCK-v69662",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 UChicago Invitational B",
+      "year": 2025,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1zsV_AM9dw_3hrbJEokkgELAI9Mctqafn",
+      "driveId": "1zsV_AM9dw_3hrbJEokkgELAI9Mctqafn",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 UChicago Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1rpA0bVImjfH00Hzpuc7r4J7IY1UnEITX",
+      "driveId": "1rpA0bVImjfH00Hzpuc7r4J7IY1UnEITX",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 UCR Highlander Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/17ounKibxg78Zs5K7ANTrKc2HZMbZWUdc",
+      "driveId": "17ounKibxg78Zs5K7ANTrKc2HZMbZWUdc",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 UMASO Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1DlT2W76zwsQTtQ4R1TM4pzX0LJjTlrOg",
+      "driveId": "1DlT2W76zwsQTtQ4R1TM4pzX0LJjTlrOg",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 UMBC Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1ki-SQ2DvHYqrLsowmMIiz4WBGGRHZFOd",
+      "driveId": "1ki-SQ2DvHYqrLsowmMIiz4WBGGRHZFOd",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://sciolympiad.umbc.edu/2025-test-keys"
+    },
+    {
+      "name": "2025 University of Maryland (UMD) Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://sites.google.com/view/umdscienceolympiad/past-exams",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 University of Michigan (UMSO) Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1qA75580QHXEzt14oXi37niBbWnz4h6qt",
+      "driveId": "1qA75580QHXEzt14oXi37niBbWnz4h6qt",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 University of Michigan Invitational B",
+      "year": 2025,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1EybtPvcXlncBvk89xJsR4U5yWx1fOz7D",
+      "driveId": "1EybtPvcXlncBvk89xJsR4U5yWx1fOz7D",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 USC Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1hwbtfm8m2V6Hj4HYIo7SS45tmgf36g8v",
+      "driveId": "1hwbtfm8m2V6Hj4HYIo7SS45tmgf36g8v",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 UT Austin Regional B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1GqxtDgL1yJ-DTNI4NRSA_V_0E4K05xIe",
+      "driveId": "1GqxtDgL1yJ-DTNI4NRSA_V_0E4K05xIe",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2025 Virginia Tech University Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1uv_aNdDVI8ZS1jmfVil6X9VnU3MyuS55",
+      "driveId": "1uv_aNdDVI8ZS1jmfVil6X9VnU3MyuS55",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Yale Invitational C",
+      "year": 2025,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/110ZUrDEHLFs7lYeW1y2gflINe7SwDaQo",
+      "driveId": "110ZUrDEHLFs7lYeW1y2gflINe7SwDaQo",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2025 Yellow Jacket Invitational B/C",
+      "year": 2025,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1egVORNPbZQE9YNJKJggjtunUvWXyNz7T",
+      "driveId": "1egVORNPbZQE9YNJKJggjtunUvWXyNz7T",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 BirdSO In-Person Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1O5L_UAFupSa0GuBz8ZAD6FRDhRNrIOXf",
+      "driveId": "1O5L_UAFupSa0GuBz8ZAD6FRDhRNrIOXf",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 BirdSO Satellite Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1HROgfeTl2G43ZSXjm6k8kb7O4zG8A-fu",
+      "driveId": "1HROgfeTl2G43ZSXjm6k8kb7O4zG8A-fu",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Brown Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1WjEGUQ1v0pwkxuvAoPuWFaWk_m9Atqjx",
+      "driveId": "1WjEGUQ1v0pwkxuvAoPuWFaWk_m9Atqjx",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Case Western Reserve University (CWRU) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1rX8xJlB30NtRHO3RTuIfhqEzNsQKVfL5",
+      "driveId": "1rX8xJlB30NtRHO3RTuIfhqEzNsQKVfL5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Columbia University (CUSO) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive//folders/15oJshOCQmT-kuPleEQh862FIt3_7ljze",
+      "driveId": "15oJshOCQmT-kuPleEQh862FIt3_7ljze",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Cornell Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1CxT2RZTRjYKGsVlJlJEgXl9fzQtAwmXT",
+      "driveId": "1CxT2RZTRjYKGsVlJlJEgXl9fzQtAwmXT",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Crown Point Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1z8LwIB6p2ZGM8fqDC0oG3QL8JeV8aG5H",
+      "driveId": "1z8LwIB6p2ZGM8fqDC0oG3QL8JeV8aG5H",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Georgia Tech (Yellow Jacket) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1AlyoRMtJpxaxUen5g32QSr1RSsfb8ZLs",
+      "driveId": "1AlyoRMtJpxaxUen5g32QSr1RSsfb8ZLs",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Golden Gate (GGSO) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1CA5XHwhdFOZCJ2ES7ITprWoksCWORtX8",
+      "driveId": "1CA5XHwhdFOZCJ2ES7ITprWoksCWORtX8",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 GullSO Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1iSR_xc48OuykFRPaUi_kJ1oQWFLgrW3q",
+      "driveId": "1iSR_xc48OuykFRPaUi_kJ1oQWFLgrW3q",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 High Desert Mini Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1dOg4VfnQG8slPQVP887PEO0OmFhVSSzZ",
+      "driveId": "1dOg4VfnQG8slPQVP887PEO0OmFhVSSzZ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 High Desert Satellite Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/10RudIkUKZe2ZIFySQcUOvDlVQGCeFiUd",
+      "driveId": "10RudIkUKZe2ZIFySQcUOvDlVQGCeFiUd",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Jordan Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1LvjKVW1jNaYapxvY3qF19TLY0Zan8qpv",
+      "driveId": "1LvjKVW1jNaYapxvY3qF19TLY0Zan8qpv",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Mason Invitational",
+      "year": 2024,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/10LHTYpbWsyMw1DCmaQ1DjyjGQjbKpjGY",
+      "driveId": "10LHTYpbWsyMw1DCmaQ1DjyjGQjbKpjGY",
+      "source": "https://www.masonscioly.org/archive.html",
+      "hostPage": "https://www.masonscioly.org/archive.html"
+    },
+    {
+      "name": "2024 Mason Satellite Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1xoVEkV1YEXa6dTuFEzXKIo-QgZj84MAP",
+      "driveId": "1xoVEkV1YEXa6dTuFEzXKIo-QgZj84MAP",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.masonscioly.org/archive.html"
+    },
+    {
+      "name": "2024 MIT Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1rzVRMu7W6SxLoQASux5yA3Ui9P1uZkfs",
+      "driveId": "1rzVRMu7W6SxLoQASux5yA3Ui9P1uZkfs",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Monta Vista Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1xAQZDOqHEQh_O2G1evPyIorNiNPrgbtG",
+      "driveId": "1xAQZDOqHEQh_O2G1evPyIorNiNPrgbtG",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Penn State (SOAPS) Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1_CWR_rg1XdDbo1eCwbYzCWP4gOgVnoua",
+      "driveId": "1_CWR_rg1XdDbo1eCwbYzCWP4gOgVnoua",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Princeton University (PUSO) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1XYTB8A9UAI_fuMPZ945RHtihKrihpNS0",
+      "driveId": "1XYTB8A9UAI_fuMPZ945RHtihKrihpNS0",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Rickards Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/13yNsNguUT7TDjLAdM3b6kffzSh7rgR5A",
+      "driveId": "13yNsNguUT7TDjLAdM3b6kffzSh7rgR5A",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 SealSO Satellite Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/19B2HNzkNhIQSmbst1CEfnJ2A1X3zaUeo",
+      "driveId": "19B2HNzkNhIQSmbst1CEfnJ2A1X3zaUeo",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Seven Lakes Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1z-15Pu6jZeryJbhiV7QVkAuzbKir1CFm",
+      "driveId": "1z-15Pu6jZeryJbhiV7QVkAuzbKir1CFm",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Seven Lakes Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1JNYgRW4INdGz4dWvGzvlugDuljzL8_s2",
+      "driveId": "1JNYgRW4INdGz4dWvGzvlugDuljzL8_s2",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Sierra Vista Invitational B",
+      "year": 2024,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1UbCn9hftkUhTCfNduTbKPo0-FR0vJmmK",
+      "driveId": "1UbCn9hftkUhTCfNduTbKPo0-FR0vJmmK",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 Stanford Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1R4p-eoORhUaJfgd5Xx3SfSVaDtOE6Gge",
+      "driveId": "1R4p-eoORhUaJfgd5Xx3SfSVaDtOE6Gge",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 UCR Highlander Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1v3ZNnfV9M2MBTkbfxXcUY5KetM_-V_2P",
+      "driveId": "1v3ZNnfV9M2MBTkbfxXcUY5KetM_-V_2P",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 UMass Amherst Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1oZCbJrUGCSDP5Ri06ZwxoEFziysMNAb5",
+      "driveId": "1oZCbJrUGCSDP5Ri06ZwxoEFziysMNAb5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 University of Chicago Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/11scWTMvMucVqpdFBUjkluL_Xrlbs8dGE",
+      "driveId": "11scWTMvMucVqpdFBUjkluL_Xrlbs8dGE",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 University of Georgia Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1XdYRVuOHAr05HZSuHLSgbNroFl-kWnBl",
+      "driveId": "1XdYRVuOHAr05HZSuHLSgbNroFl-kWnBl",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 University of Michigan (UMSO) Invitational B",
+      "year": 2024,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1GbBQRng4pxKxykcRiJKR9MZ7vAHuPP6H",
+      "driveId": "1GbBQRng4pxKxykcRiJKR9MZ7vAHuPP6H",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 University of Michigan (UMSO) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/12FWeJAGtJMLNl23hwUICX8UtCxe82-nU",
+      "driveId": "12FWeJAGtJMLNl23hwUICX8UtCxe82-nU",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 University of Pennsylvania (SOUP) Invitational C",
+      "year": 2024,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1xwYa0Vpl3tHnPiBvGDGbuIK0nEeu1LbH",
+      "driveId": "1xwYa0Vpl3tHnPiBvGDGbuIK0nEeu1LbH",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2024 UT Austin Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1TMCWdLlOjnRFUy7SBuYbj6ur__xwkAk7",
+      "driveId": "1TMCWdLlOjnRFUy7SBuYbj6ur__xwkAk7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2024 UT Austin Invitational B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/19gdTNiI6YWPoawNt7-iDM8l1Vw4YAIl_",
+      "driveId": "19gdTNiI6YWPoawNt7-iDM8l1Vw4YAIl_",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2024 UT Austin Regionals B/C",
+      "year": 2024,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/19KW9UvVuNL_-dHKdvYW8kdu-qVkn7h2E",
+      "driveId": "19KW9UvVuNL_-dHKdvYW8kdu-qVkn7h2E",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2024 WashU Invitational B",
+      "year": 2024,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1WfsB8nqU5ho4CiWw9KjXEaC-CK4eV-_a",
+      "driveId": "1WfsB8nqU5ho4CiWw9KjXEaC-CK4eV-_a",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Archimedean Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1fGIDpV6a0ORRiUAbq6Wrdc0BdxEOovzh",
+      "driveId": "1fGIDpV6a0ORRiUAbq6Wrdc0BdxEOovzh",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Bay Academy Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/152pUw9g81hZhBLB6MV8PJNoKWX3B4iai",
+      "driveId": "152pUw9g81hZhBLB6MV8PJNoKWX3B4iai",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 BirdSO In-Person Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1UDWmwNkkoBw1X4tQ6-MX6yD2K59xs-G_?usp=share_link",
+      "driveId": "1UDWmwNkkoBw1X4tQ6-MX6yD2K59xs-G_",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Brown Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/18va6_rBbYw05UaqcQQCD7BAkdh48UZN5",
+      "driveId": "18va6_rBbYw05UaqcQQCD7BAkdh48UZN5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Brown Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1UDUMUAmaoinPCNNGbMYAh4BdPHHwJjtb",
+      "driveId": "1UDUMUAmaoinPCNNGbMYAh4BdPHHwJjtb",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Carolina Science Olympiad Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1MQ3tvV9HZYVtBL5rgvEFKqCwIMX7n69g",
+      "driveId": "1MQ3tvV9HZYVtBL5rgvEFKqCwIMX7n69g",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Columbia University (CUSO) Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/15J2z5LFEVw5viRTbIxpFHrzvkNxoDg3R",
+      "driveId": "15J2z5LFEVw5viRTbIxpFHrzvkNxoDg3R",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Cornell Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1-zfwr5x52xQEzILQse1liMueeR5lsv2S",
+      "driveId": "1-zfwr5x52xQEzILQse1liMueeR5lsv2S",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Duke Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1LZsgdiaV03jP3MmTnC6ecGrh7H8x_NrI",
+      "driveId": "1LZsgdiaV03jP3MmTnC6ecGrh7H8x_NrI",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Golden Gate Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1nEeX66uXjDt1x2SIsIJSekfvHdORlfXSs4WsX1piiuGPIKSyDduZtQtn6jZsDyvyD7Vv7S7t",
+      "driveId": "1nEeX66uXjDt1x2SIsIJSekfvHdORlfXSs4WsX1piiuGPIKSyDduZtQtn6jZsDyvyD7Vv7S7t",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 GullSO Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1-tsYsrgpwDVHBQlSfGxM74qWPPaslYUr",
+      "driveId": "1-tsYsrgpwDVHBQlSfGxM74qWPPaslYUr",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Harvard Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/file/d/1vOLiK0Wnkr0uQM2AnVuPDhZGSl5_LIt-/view",
+      "driveId": "1vOLiK0Wnkr0uQM2AnVuPDhZGSl5_LIt-",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Harvard Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/file/d/1YFATzW5IHelF2eklVZk3R7lHH0ImLrAr/view",
+      "driveId": "1YFATzW5IHelF2eklVZk3R7lHH0ImLrAr",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 High Desert Mini Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1-IvKrMX_vw-2MQjiL3payF1fnHeOmQyZ",
+      "driveId": "1-IvKrMX_vw-2MQjiL3payF1fnHeOmQyZ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 High Desert Satellite Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1OYqBkCYi44uxhJivexYW7FOpVnBOz_7K",
+      "driveId": "1OYqBkCYi44uxhJivexYW7FOpVnBOz_7K",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Highlands Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1uOGAVgh2_V__z9lp-muA9lmBrZXms_IL",
+      "driveId": "1uOGAVgh2_V__z9lp-muA9lmBrZXms_IL",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 MIT Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/19_dbGVXc0FGIM8Tnc7rOltC0itgIKiVu",
+      "driveId": "19_dbGVXc0FGIM8Tnc7rOltC0itgIKiVu",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 North Pocono Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/17vIUN2TB60Oh-6JSeQYsUoGhbGhyrTPs",
+      "driveId": "17vIUN2TB60Oh-6JSeQYsUoGhbGhyrTPs",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Northview Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1Y7buTFhs7U3Kd525PF6eeI7BJhoJZOPC",
+      "driveId": "1Y7buTFhs7U3Kd525PF6eeI7BJhoJZOPC",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Ohio State Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1iFWBirR_3XfMaMsUVFFDxRuQeavYRSIV",
+      "driveId": "1iFWBirR_3XfMaMsUVFFDxRuQeavYRSIV",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Princeton Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://www.dropbox.com/sh/scdwpr6qs11um6z/AAA7M7tPPQY46Nzr9G2Baep1a?dl=0",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Rickards Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1hq-CiT3Qu3gCxDqV2aHzZeKzSTrv7402",
+      "driveId": "1hq-CiT3Qu3gCxDqV2aHzZeKzSTrv7402",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Science Olympiad at Penn State (SOAPS) Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/145UHXMxOCw3HD_96u6NThKGZOAz_E_VI?usp=sharing",
+      "driveId": "145UHXMxOCw3HD_96u6NThKGZOAz_E_VI",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 Sierra Vista Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/11v3MGE07t8FIpDpLFHvijSr-qeRVb4Xp?usp=share_link",
+      "driveId": "11v3MGE07t8FIpDpLFHvijSr-qeRVb4Xp",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 SOUP Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://docs.google.com/spreadsheets/d/1d8Dk5NgTBix_Brgr-NzZu193ZRHKgCBzDHiv6S81Anw/edit",
+      "driveId": "1d8Dk5NgTBix_Brgr-NzZu193ZRHKgCBzDHiv6S81Anw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 UChicago Invitational B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1WAWO-UMCnaYMd8AIFKefgl7Fdg5keGp2",
+      "driveId": "1WAWO-UMCnaYMd8AIFKefgl7Fdg5keGp2",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 UMass Amherst Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1FK89x4X796k5EEt44tzOoF__5aDaaFON",
+      "driveId": "1FK89x4X796k5EEt44tzOoF__5aDaaFON",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 University of Georgia Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1zn5zzR_Nr-PPdjRJybrtQwKhfkRG3IJC",
+      "driveId": "1zn5zzR_Nr-PPdjRJybrtQwKhfkRG3IJC",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 University of Michigan Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/173fFK0af9iD1UJsgX2u6DiwMEb1tbgWf",
+      "driveId": "173fFK0af9iD1UJsgX2u6DiwMEb1tbgWf",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 University of Michigan Invitational C",
+      "year": 2023,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1boGp0TkwJhyXwA5m41lxOl_Af35VsNls",
+      "driveId": "1boGp0TkwJhyXwA5m41lxOl_Af35VsNls",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2023 UT Austin Regionals B/C",
+      "year": 2023,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1VxWl3crjSoA0_mB89Gg4KgpiT5nnHfEG",
+      "driveId": "1VxWl3crjSoA0_mB89Gg4KgpiT5nnHfEG",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2023 Virginia Tech Invitational B",
+      "year": 2023,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1CC2sOz8P2mDImZ6BAsIeiUmVzH1c3Rb9?usp=sharing",
+      "driveId": "1CC2sOz8P2mDImZ6BAsIeiUmVzH1c3Rb9",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Aggie Mini Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1dl9j-DcpJ1MwcsHhGh9KUuSqHAQ3BBba?usp=sharing",
+      "driveId": "1dl9j-DcpJ1MwcsHhGh9KUuSqHAQ3BBba",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 BullSO Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1lTgv1XSHLPmnWXblO7wtjUmVhdiit0WX?usp=sharing",
+      "driveId": "1lTgv1XSHLPmnWXblO7wtjUmVhdiit0WX",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Camas Invitational B",
+      "year": 2022,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/12msP3XgqOJGMFjrFk7ZEnFtBz4pGdCuG?usp=sharing",
+      "driveId": "12msP3XgqOJGMFjrFk7ZEnFtBz4pGdCuG",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Camas Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1w2Rqq6dYjzVlfdVFFdMgM_PxPtKEZgTH?usp=share_link",
+      "driveId": "1w2Rqq6dYjzVlfdVFFdMgM_PxPtKEZgTH",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Golden Gate Invitational (GGSO)",
+      "year": 2022,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1dh3T45cSCr6dkTllG-z05Sncfdtypy-t",
+      "driveId": "1dh3T45cSCr6dkTllG-z05Sncfdtypy-t",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 High Desert Mini Invitational 1 B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1Zkx8Ff2AU8dQnEw-mV9Dgpy9cuZvK-0b?usp=sharing",
+      "driveId": "1Zkx8Ff2AU8dQnEw-mV9Dgpy9cuZvK-0b",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 High Desert Mini Invitational 2 B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1DzDpuDSMsQ4rype0KjGV0eCz-05NkZAz?usp=sharing",
+      "driveId": "1DzDpuDSMsQ4rype0KjGV0eCz-05NkZAz",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Highlands Virtual Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1moQDbIwa8-BBg-zVl8zKLBrfdOIxrqMk?usp=sharing",
+      "driveId": "1moQDbIwa8-BBg-zVl8zKLBrfdOIxrqMk",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Lexington Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1LmOcZmFC031XqLHQjyqCQqTDH7vUIj3E",
+      "driveId": "1LmOcZmFC031XqLHQjyqCQqTDH7vUIj3E",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Mason Invitational",
+      "year": 2022,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1hW-o_Z_3yQ7dpJTxtcrLI_4jb8A7BKoC",
+      "driveId": "1hW-o_Z_3yQ7dpJTxtcrLI_4jb8A7BKoC",
+      "source": "https://www.masonscioly.org/archive.html",
+      "hostPage": "https://www.masonscioly.org/archive.html"
+    },
+    {
+      "name": "2022 MIT Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1t67OdhZRW7FkenNQUKV7svAGme3j5lVG?usp=sharing",
+      "driveId": "1t67OdhZRW7FkenNQUKV7svAGme3j5lVG",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 O-Town Throwdown C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1S2rEBjyC5coFC8reDAlGrEly8oTaYdTc",
+      "driveId": "1S2rEBjyC5coFC8reDAlGrEly8oTaYdTc",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Pitt Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1vqu1dY89xBqqZxI9rdYYvlrghVQnMKAe?usp=sharing",
+      "driveId": "1vqu1dY89xBqqZxI9rdYYvlrghVQnMKAe",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Princeton Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://www.dropbox.com/sh/p35i0qco8zx1nvk/AABswKuwfYMeBfVsrIPRg4F8a?dl=0",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Rickards SO Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1vwoNOyhkEiPYZoCP1k3lRfh5E9V7_Vvu",
+      "driveId": "1vwoNOyhkEiPYZoCP1k3lRfh5E9V7_Vvu",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Science Olympiad at Penn State (SOAPS) Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1WrhBeK56tbBmvTn2k6Hx6aBObxxv_GPv?usp=sharing",
+      "driveId": "1WrhBeK56tbBmvTn2k6Hx6aBObxxv_GPv",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Science Olympiad National Satellite Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1GyVv6gRfdmnv6GjUIQ9cV2AN19GHMqle?usp=sharing",
+      "driveId": "1GyVv6gRfdmnv6GjUIQ9cV2AN19GHMqle",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Sierra Vista Invitational B",
+      "year": 2022,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1hHuR5gT0RzM3kddQJUEYxxVtj2E1oMqJ?usp=sharing",
+      "driveId": "1hHuR5gT0RzM3kddQJUEYxxVtj2E1oMqJ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 SOLVI Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1HVPILYcjVVgm0Xh6TEgO8eaQobKox5BE?usp=sharing",
+      "driveId": "1HVPILYcjVVgm0Xh6TEgO8eaQobKox5BE",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 Tesla STEM Invitational B",
+      "year": 2022,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/16Bq3Sd-tFdfJNg_zvYhXRLdkqoByaP2l?usp=sharing",
+      "driveId": "16Bq3Sd-tFdfJNg_zvYhXRLdkqoByaP2l",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 The Ohio State University Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1bYsvKo-Sr1iqLKSkKZS4x4H40r4xegBe",
+      "driveId": "1bYsvKo-Sr1iqLKSkKZS4x4H40r4xegBe",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 UChicago Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1XR79OZNxdwn--E_OoBF-s2225m1BfSvN?usp=sharing",
+      "driveId": "1XR79OZNxdwn--E_OoBF-s2225m1BfSvN",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 UMSO Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1yueokX907oLJwn0ciuH5frr76higotKC?usp=sharing",
+      "driveId": "1yueokX907oLJwn0ciuH5frr76higotKC",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 University of Maryland Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1CIN0Yq0nU0PokLvJ2RNIVZt2WmbJ492M",
+      "driveId": "1CIN0Yq0nU0PokLvJ2RNIVZt2WmbJ492M",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2022 UT Austin Invitational B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1HDZvUwrqPeYFIkbDlZ7RF8mGYMO8nnwJ?usp=share_link",
+      "driveId": "1HDZvUwrqPeYFIkbDlZ7RF8mGYMO8nnwJ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2022 UT Austin Regional B/C",
+      "year": 2022,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1TMNILZO9AJoX2F59BiYI9WW6SO4BdPkN",
+      "driveId": "1TMNILZO9AJoX2F59BiYI9WW6SO4BdPkN",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2022 YUSO Mini Invitational C",
+      "year": 2022,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1lhyd0Svy-JQlZEGEjPPB2q6qK2AC7yJH",
+      "driveId": "1lhyd0Svy-JQlZEGEjPPB2q6qK2AC7yJH",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 BirdSO MiniSO Invitational B/C",
+      "year": 2021,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1PG2_VBfOVMhR5eiQ21yjTpm7x5tLfmRa?usp=sharing",
+      "driveId": "1PG2_VBfOVMhR5eiQ21yjTpm7x5tLfmRa",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 BirdSO Satellite/Mini Invitational B/C",
+      "year": 2021,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1zw8FV7ckEzKLFxXKq8VKXvybEAEHRq45?usp=sharing",
+      "driveId": "1zw8FV7ckEzKLFxXKq8VKXvybEAEHRq45",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Case Western Reserve University Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1x4fl2rGF49l1imEp0Xg_zXCGqrXlZT3K?usp=sharing",
+      "driveId": "1x4fl2rGF49l1imEp0Xg_zXCGqrXlZT3K",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Duke Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1_GMig5s8uc9eti-vYm94rPxGBoeORKue",
+      "driveId": "1_GMig5s8uc9eti-vYm94rPxGBoeORKue",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 GGSO Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/14inBI0VlhCqHEKUmLUQ6yHXLX1A15OC6?usp=sharing",
+      "driveId": "14inBI0VlhCqHEKUmLUQ6yHXLX1A15OC6",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Gopher MiniSO Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1PpadvuBMi6MgESulk6j8beewkoIFj-bn",
+      "driveId": "1PpadvuBMi6MgESulk6j8beewkoIFj-bn",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Lexington Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1kthkoUgPHm1tlo3gLpLAu_Zr65eoJUI5?usp=sharing",
+      "driveId": "1kthkoUgPHm1tlo3gLpLAu_Zr65eoJUI5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Mason Invitational",
+      "year": 2021,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1bRZUURGFu10mpQoHz5mRY6FPA_v7nVqB",
+      "driveId": "1bRZUURGFu10mpQoHz5mRY6FPA_v7nVqB",
+      "source": "https://www.masonscioly.org/archive.html",
+      "hostPage": "https://www.masonscioly.org/archive.html"
+    },
+    {
+      "name": "2021 Mason Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1B2Pw4GzvuodcmPRSz36FficDsBHfh9U2?usp=sharing",
+      "driveId": "1B2Pw4GzvuodcmPRSz36FficDsBHfh9U2",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Mililani Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1qe8mnZTSnO5SCfbNCgCtaSN2_bGUjXGh?usp=sharing",
+      "driveId": "1qe8mnZTSnO5SCfbNCgCtaSN2_bGUjXGh",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 MIT Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1Df2ZJ8tdgUuIBPBEQpBV0iP8MW4paDCk?usp=sharing",
+      "driveId": "1Df2ZJ8tdgUuIBPBEQpBV0iP8MW4paDCk",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Princeton Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://www.dropbox.com/sh/efvk4c2fvn0k9b2/AAD5sy1LvfwMqS49bBRJuRLGa?dl=0",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Redmond Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1sVSw15a6LeT-Z7x9qOyxg8QcxFT65_HQ",
+      "driveId": "1sVSw15a6LeT-Z7x9qOyxg8QcxFT65_HQ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Rickards Mini Invitational B/C",
+      "year": 2021,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1-QxFq3Kb3EBH4MNGzVGFM4pJZIfL2OHp?usp=sharing",
+      "driveId": "1-QxFq3Kb3EBH4MNGzVGFM4pJZIfL2OHp",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 River Hill Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://bit.ly/rhsoi2021tests",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Sierra Vista Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1njR0iqCPr7YW8XW_FlvaTEv4nU6gAINx?usp=sharing",
+      "driveId": "1njR0iqCPr7YW8XW_FlvaTEv4nU6gAINx",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 SOAPS Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1Nv6AvrWNlJ3HiOK3D00c98D-qCX4kSdi?usp=sharing",
+      "driveId": "1Nv6AvrWNlJ3HiOK3D00c98D-qCX4kSdi",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Socorro High MiniSO Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1YnhsbdhlrCAVwBHwYIaXgbOJmPWhgpJ6?usp=sharing",
+      "driveId": "1YnhsbdhlrCAVwBHwYIaXgbOJmPWhgpJ6",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Troy Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1EJsqz6WLyjMOVAXd8FcU72q2e49Yyzxm?usp=sharing",
+      "driveId": "1EJsqz6WLyjMOVAXd8FcU72q2e49Yyzxm",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 Troy Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1sGJWoKsQ6GIwyLoYvXQI_8axYA7rso8U?usp=sharing",
+      "driveId": "1sGJWoKsQ6GIwyLoYvXQI_8axYA7rso8U",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 UChicago Invitational B",
+      "year": 2021,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1VJzwoh2Pzg9jkCoJljHDPTphZfVvHoxx?usp=sharing",
+      "driveId": "1VJzwoh2Pzg9jkCoJljHDPTphZfVvHoxx",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 UChicago Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1I4FvwKo5BIyIabiegfhhcLCtQCHabqP3?usp=sharing",
+      "driveId": "1I4FvwKo5BIyIabiegfhhcLCtQCHabqP3",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 UMichigan MiniSO Invitational B/C",
+      "year": 2021,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1dT2hn7Hv1VXASl-XR--xgS5valGxZYrq",
+      "driveId": "1dT2hn7Hv1VXASl-XR--xgS5valGxZYrq",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2021 UT Austin Invitational B/C",
+      "year": 2021,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1q1Dp8UWoRnM9Lfks-CVsnTiARrTCvWgn?usp=sharing",
+      "driveId": "1q1Dp8UWoRnM9Lfks-CVsnTiARrTCvWgn",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2021 UT Austin MiniSO Regional B/C",
+      "year": 2021,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1ur-B7eWRyt70p7wkg7Wg1pGkkKaE1W0B?usp=sharing",
+      "driveId": "1ur-B7eWRyt70p7wkg7Wg1pGkkKaE1W0B",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2021 Yale Invitational C",
+      "year": 2021,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1IsCJdX4yMBoE9T2d-WZTMLFN2cpRoc5T",
+      "driveId": "1IsCJdX4yMBoE9T2d-WZTMLFN2cpRoc5T",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 BEARSO MiniSO Invitational B/C",
+      "year": 2020,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1SPws4xgGX8qgcm3tACbRSY5tCT4bUcSG?usp=sharing",
+      "driveId": "1SPws4xgGX8qgcm3tACbRSY5tCT4bUcSG",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Camas MiniSO Invitational B/C",
+      "year": 2020,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1ThcmyQZGiIZN66miKHKXg68muQ51CnNg?usp=sharing",
+      "driveId": "1ThcmyQZGiIZN66miKHKXg68muQ51CnNg",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 COBRA Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1W238K-m0fXYy33UI6qjD_H45fsTq9MyZ?usp=sharing",
+      "driveId": "1W238K-m0fXYy33UI6qjD_H45fsTq9MyZ",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Cornell Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1TXh3RsUzVgEg_6UHCs8YUsyXRSuKo07g",
+      "driveId": "1TXh3RsUzVgEg_6UHCs8YUsyXRSuKo07g",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Golden Gate Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1M1Bhjypo-78cqFMswVmYfeXjQBBZw5Dh?usp=drive_open",
+      "driveId": "1M1Bhjypo-78cqFMswVmYfeXjQBBZw5Dh",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Lake Braddock MiniSO Invitational B",
+      "year": 2020,
+      "division": "B",
+      "url": "https://drive.google.com/drive/folders/1sDRu5Z0_Ob0n1P-H3daT84i_a7GKMUWm?usp=sharing",
+      "driveId": "1sDRu5Z0_Ob0n1P-H3daT84i_a7GKMUWm",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 MIT Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/12AEJJmEQmMROC9-6dPiK5jUp9RDy_j0J?usp=sharing",
+      "driveId": "12AEJJmEQmMROC9-6dPiK5jUp9RDy_j0J",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 NC MiniSO Mockvitational B/C",
+      "year": 2020,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1VGyX6pHXHfwz-2QP5nT56HIi_IzGBLjn?usp=sharing",
+      "driveId": "1VGyX6pHXHfwz-2QP5nT56HIi_IzGBLjn",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 New Yosemite MiniSO Invitational C",
+      "year": 2020,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1iq9HI2naY6_5mlcLykVeQUZjAeDfvSqT?usp=sharing",
+      "driveId": "1iq9HI2naY6_5mlcLykVeQUZjAeDfvSqT",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Pearl City MiniSO Invitational B/C",
+      "year": 2020,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1csEVP9EV9Y6-nhZ6-NfAsEi15H-V2Bqi?usp=sharing",
+      "driveId": "1csEVP9EV9Y6-nhZ6-NfAsEi15H-V2Bqi",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Princeton University Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "http://bit.ly/PUSO2020TestsKeys",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Rickards MiniSO Invitational B/C",
+      "year": 2020,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/folders/1KqXCDYmATTcN6ARd0djOTziEXTdYAdmy?usp=sharing",
+      "driveId": "1KqXCDYmATTcN6ARd0djOTziEXTdYAdmy",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 Rustin Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1-h0tIxxtAH21nBPmtefdUq0yhocUO4Hz?usp=sharing",
+      "driveId": "1-h0tIxxtAH21nBPmtefdUq0yhocUO4Hz",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 South Forsyth MiniSO Invitational C",
+      "year": 2020,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1TRQCWDCqDjQHGY4vwIOaUhyDDa4mNPjp?usp=sharing",
+      "driveId": "1TRQCWDCqDjQHGY4vwIOaUhyDDa4mNPjp",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 University of Florida Regional",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1e2tAROLDf3SN3UMcBIn4Smi2SXB4EaFe",
+      "driveId": "1e2tAROLDf3SN3UMcBIn4Smi2SXB4EaFe",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 University of Georgia Invitational C",
+      "year": 2020,
+      "division": "C",
+      "url": "https://drive.google.com/drive/folders/1pXXsRglN5v5HfG_r2TulAeGYv_bFT7z7?usp=sharing",
+      "driveId": "1pXXsRglN5v5HfG_r2TulAeGYv_bFT7z7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 University of Michigan Invitational",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/u/1/folders/1m8kHMiAWMdNFb-B7iYGm6rHq5XAnFKo-",
+      "driveId": "1m8kHMiAWMdNFb-B7iYGm6rHq5XAnFKo-",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2020 University of Texas at Austin Regional",
+      "year": 2020,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/11NvL0LMkxKgsFh21Ul4RwAgbhsmJpda0?usp=sharing",
+      "driveId": "11NvL0LMkxKgsFh21Ul4RwAgbhsmJpda0",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2020 UT Austin MiniSO Invitational B/C",
+      "year": 2020,
+      "division": "B/C",
+      "url": "https://drive.google.com/drive/u/0/mobile/folders/1EAtrOyeBiUWaeVZl12tb30kUyBFG6UJe?usp=sharing",
+      "driveId": "1EAtrOyeBiUWaeVZl12tb30kUyBFG6UJe",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2019 COBRA Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1DKWyV3LQQmCm-r-pl-4B3z_DFG9kYekR",
+      "driveId": "1DKWyV3LQQmCm-r-pl-4B3z_DFG9kYekR",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 Harvard Undergraduate Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1SuL2ORETV660yK8VRzdI83OUtyfJI7H5?usp=sharing",
+      "driveId": "1SuL2ORETV660yK8VRzdI83OUtyfJI7H5",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 Lambert Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/0B8zsKGejhk8QfnNYXzkwV1h2STZpMDdBQ2VYOW1td2RiWEEtckdlWTdfT19DTEFsYTVVVGs",
+      "driveId": "0B8zsKGejhk8QfnNYXzkwV1h2STZpMDdBQ2VYOW1td2RiWEEtckdlWTdfT19DTEFsYTVVVGs",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 MIT Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1p23UjfzgDuSONOE9DtUlrulLrNeFUm9z",
+      "driveId": "1p23UjfzgDuSONOE9DtUlrulLrNeFUm9z",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 Princeton Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://www.dropbox.com/sh/rmikdfew39lu0xw/AACN9S2DgTp-gYjbZSsEEA5Oa?dl=0",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 University of Florida Regional",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1nuwz12RY_fROv3-9XLAbULxj1oM3gVsP",
+      "driveId": "1nuwz12RY_fROv3-9XLAbULxj1oM3gVsP",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 University of Georgia Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1pfFyQhlfguTqEJjpXov9pIxvvPKcHZpd",
+      "driveId": "1pfFyQhlfguTqEJjpXov9pIxvvPKcHZpd",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2019 University of Texas at Austin Invitational",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1f3MPRWWfXkWImz1yxrhYUhFFychcJHX7",
+      "driveId": "1f3MPRWWfXkWImz1yxrhYUhFFychcJHX7",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange",
+      "hostPage": "https://www.atxscioly.org/resources"
+    },
+    {
+      "name": "2019 University of Texas at Austin Regional",
+      "year": 2019,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/15a1YDspbn97sh77AIqCHz6DCM6e0TyE9",
+      "driveId": "15a1YDspbn97sh77AIqCHz6DCM6e0TyE9",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 Cobra Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1fhAySyzINkA5AQxIgv5vp0tM0Ysx8J9g?usp=sharing",
+      "driveId": "1fhAySyzINkA5AQxIgv5vp0tM0Ysx8J9g",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 Cornell Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1eWA6ooSgEkBCoijlj7DxUaFDohoxobd1",
+      "driveId": "1eWA6ooSgEkBCoijlj7DxUaFDohoxobd1",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 Harvard University Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1o0bnX6QG3krfssWCHkN3o2R_MBzZyjrw",
+      "driveId": "1o0bnX6QG3krfssWCHkN3o2R_MBzZyjrw",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 MIT Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://drive.google.com/file/d/1ZCybCsGI-p_hOF8sBanP-Vx6rC8KyxOB/view",
+      "driveId": "1ZCybCsGI-p_hOF8sBanP-Vx6rC8KyxOB",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 Princeton University Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://goo.gl/LraLa1",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 University of Florida Regional",
+      "year": 2018,
+      "division": null,
+      "url": "https://goo.gl/D74cMS",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 University of Georgia Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1pY6RKvz8KGr6Z9tlKIJALtfbg58jDd1u",
+      "driveId": "1pY6RKvz8KGr6Z9tlKIJALtfbg58jDd1u",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 University of Michigan Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://goo.gl/gGvBgW",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 University of Texas at Austin Invitational",
+      "year": 2018,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1MbUUj9A_-F2qZ2ULgiufw5BWJytt4d4Q",
+      "driveId": "1MbUUj9A_-F2qZ2ULgiufw5BWJytt4d4Q",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2018 University of Texas-Austin Invitational and Regional",
+      "year": 2018,
+      "division": null,
+      "url": "https://goo.gl/96qpC8",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2017 Cornell Invitational",
+      "year": 2017,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1ZVw_mGPwHdx72K5d73leVZ6GjAN0s1js",
+      "driveId": "1ZVw_mGPwHdx72K5d73leVZ6GjAN0s1js",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2017 Seven Lakes Invitational",
+      "year": 2017,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/10ADANsfPli3tkieZZoGZ4j2yDt3tZs1I",
+      "driveId": "10ADANsfPli3tkieZZoGZ4j2yDt3tZs1I",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "2017 University of Georgia Invitational",
+      "year": 2017,
+      "division": null,
+      "url": "https://goo.gl/3kkpGR",
+      "driveId": null,
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    },
+    {
+      "name": "University of Michigan Invitational",
+      "year": null,
+      "division": null,
+      "url": "https://drive.google.com/drive/folders/1_63CTy4s5e2Kf6ncg1G-T3a1cYdL58tB",
+      "driveId": "1_63CTy4s5e2Kf6ncg1G-T3a1cYdL58tB",
+      "source": "https://scioly.org/wiki/Scioly.org:Test_Exchange"
+    }
+  ]
+}

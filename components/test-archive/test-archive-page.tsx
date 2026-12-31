@@ -1,16 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import { Archive, Play } from 'lucide-react';
+import { Archive, FolderOpen, Play } from 'lucide-react';
 import type { OnlineTestFacets, ScrapedArchiveFacets } from '@/lib/test-archive';
+import { DriveArchivePanel } from './drive-archive-panel';
 import { OnlineTestsPanel } from './online-tests-panel';
 import { PdfArchivePanel } from './pdf-archive-panel';
 
-type Tab = 'online' | 'pdf';
+type Tab = 'online' | 'drive' | 'pdf';
+
+const TAB_ICONS = { online: Play, drive: FolderOpen, pdf: Archive };
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: 'online', label: 'Take online', hint: 'Interactive, timed, scored' },
-  { id: 'pdf', label: 'PDF archive', hint: 'Original tests and keys' },
+  { id: 'drive', label: 'Tournament tests', hint: 'Tests and keys on Google Drive' },
+  { id: 'pdf', label: 'Older PDF archive', hint: 'Files on scioly.org' },
 ];
 
 export function TestArchivePage({
@@ -19,9 +23,9 @@ export function TestArchivePage({
   initialFacets: { online: OnlineTestFacets | null; pdf: ScrapedArchiveFacets | null };
 }) {
   const [tab, setTab] = useState<Tab>('online');
-  // Each panel fetches on mount, so the PDF tab only loads once it is opened;
+  // Each panel fetches on mount, so the other tabs only load once opened;
   // after that it stays mounted so its filters survive switching back and forth.
-  const [visited, setVisited] = useState<Record<Tab, boolean>>({ online: true, pdf: false });
+  const [visited, setVisited] = useState<Record<Tab, boolean>>({ online: true, drive: false, pdf: false });
 
   const selectTab = (next: Tab) => {
     setTab(next);
@@ -30,9 +34,9 @@ export function TestArchivePage({
 
   return (
     <div>
-      <div role="tablist" aria-label="Test archive views" className="flex gap-1 border-b border-gray-200">
+      <div role="tablist" aria-label="Test archive views" className="flex gap-1 overflow-x-auto border-b border-gray-200">
         {TABS.map(({ id, label, hint }) => {
-          const Icon = id === 'online' ? Play : Archive;
+          const Icon = TAB_ICONS[id];
           const active = tab === id;
           return (
             <button
@@ -43,7 +47,7 @@ export function TestArchivePage({
               aria-selected={active}
               aria-controls={`archive-panel-${id}`}
               onClick={() => selectTab(id)}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
                 active
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -51,7 +55,7 @@ export function TestArchivePage({
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               {label}
-              <span className="hidden text-xs font-normal text-gray-400 sm:inline">{hint}</span>
+              <span className="hidden text-xs font-normal text-gray-400 lg:inline">{hint}</span>
             </button>
           );
         })}
@@ -65,6 +69,16 @@ export function TestArchivePage({
         className="pt-6"
       >
         <OnlineTestsPanel initialFacets={initialFacets.online} />
+      </div>
+
+      <div
+        role="tabpanel"
+        id="archive-panel-drive"
+        aria-labelledby="archive-tab-drive"
+        hidden={tab !== 'drive'}
+        className="pt-6"
+      >
+        {visited.drive && <DriveArchivePanel />}
       </div>
 
       <div

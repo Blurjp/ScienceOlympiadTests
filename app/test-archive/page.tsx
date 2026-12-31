@@ -4,6 +4,7 @@ import { Info } from 'lucide-react';
 import { getSiteUrl } from '@/lib/site';
 import { slugifyTopic } from '@/lib/event-pages';
 import { getPublicTestFacets, getScrapedArchiveFacets } from '@/lib/database';
+import { getDriveArchiveTotals } from '@/lib/drive-archive-data';
 import { TestArchivePage } from '@/components/test-archive/test-archive-page';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ const canonical = `${getSiteUrl()}/test-archive`;
 export const metadata: Metadata = {
   title: 'Science Olympiad Test Archive: Past Tournament Tests',
   description:
-    'Browse past Science Olympiad tournament tests by event. Take past exams online as timed practice tests, or open the original PDFs and answer keys shared by the community.',
+    'Browse past Science Olympiad tests by season, tournament and event. Take past exams online as timed practice tests, or open the original tests and answer keys that tournaments share.',
   alternates: { canonical },
   openGraph: {
     url: canonical,
@@ -41,22 +42,19 @@ export default async function TestArchiveRoute() {
 
   const topics = pdf?.topics ?? [];
   const totalFiles = pdf?.total ?? 0;
+  const drive = getDriveArchiveTotals();
 
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-6xl px-4 py-12">
         <header className="mb-8 border-b border-gray-200 pb-6">
           <p className="mb-1 text-sm text-gray-500">
-            {totalFiles > 0
-              ? `${totalFiles.toLocaleString()} past tests and keys across ${topics.length} events · `
-              : ''}
-            Shared by the Science Olympiad community
+            {drive.files.toLocaleString()} files from {drive.tournaments} tournaments · Shared by the Science Olympiad community
           </p>
           <h1 className="text-3xl font-bold text-gray-900">Test archive</h1>
           <p className="mt-2 max-w-3xl text-lg leading-relaxed text-gray-600">
-            Take past tournament tests online, or browse the original PDFs and answer keys. Online
-            tests filter by event, division, season, and difficulty; the PDF archive is organized by
-            event, with the tournament and season in each file&apos;s name.
+            Take past tournament tests online, or open the original tests and answer keys on each
+            tournament&apos;s Google Drive, organized by season, tournament, and event.
           </p>
         </header>
 
