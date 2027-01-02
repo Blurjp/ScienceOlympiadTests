@@ -142,3 +142,14 @@ describe('TestViewer submitting', () => {
     expect(screen.getByRole('button', { name: /Submit Test/i })).toBeInTheDocument();
   });
 });
+
+test('Next comes right after the question, before the much taller original page', () => {
+  const source = { file: 'f1', page: 1, pages: 3, figure: true };
+  const questions = quiz.questions.map((question) => ({ ...question, source }));
+  render(<TestViewer test={{ ...quiz, questions }} onSubmit={jest.fn()} onBack={jest.fn()} />);
+
+  const next = screen.getByRole('button', { name: 'Next' });
+  const page = screen.getByRole('region', { name: 'Original page' });
+  expect(next.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(next.closest('.sticky')).not.toBeNull();
+});

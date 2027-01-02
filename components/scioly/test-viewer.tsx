@@ -175,13 +175,80 @@ export function TestViewer({ test, onSubmit, onBack, initialProgress, onProgress
         </div>
 
         {/* Question */}
-        <div className={source ? 'mb-6 grid items-start gap-6 lg:grid-cols-2' : 'mb-6'}>
-          <QuestionDisplay
-            question={currentQuestion}
-            questionNumber={currentQuestionIndex + 1}
-            userAnswer={currentAnswer}
-            onAnswerChange={handleAnswerChange}
-          />
+        <div className={source ? 'flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6' : ''}>
+          {/* No box of its own on a phone, so the buttons stay in reach over the picture too */}
+          <div className={source ? 'contents lg:block lg:min-w-0' : ''}>
+            <QuestionDisplay
+              question={currentQuestion}
+              questionNumber={currentQuestionIndex + 1}
+              userAnswer={currentAnswer}
+              onAnswerChange={handleAnswerChange}
+            />
+
+            {/* Navigation: right under the question, never below the much taller
+                original page, and in reach while a long question scrolls */}
+            <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-4 bg-gray-50 py-3">
+              <Button
+                variant="outline"
+                onClick={handlePrevious}
+                disabled={currentQuestionIndex === 0}
+                className="gap-2"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Previous
+              </Button>
+
+              <div className="flex gap-2">
+                {currentQuestionIndex === test.questions.length - 1 ? (
+                  confirmingSubmit ? null : (
+                    <Button
+                      ref={submitButtonRef}
+                      onClick={handleSubmit}
+                      className="gap-2"
+                      variant="default"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                      Submit Test
+                    </Button>
+                  )
+                ) : (
+                  <Button
+                    onClick={handleNext}
+                    className="gap-2"
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Submit confirmation: in the page, next to the button that asked for it */}
+            {confirmingSubmit && (
+              <div
+                role="group"
+                aria-labelledby="submit-test-question"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    keepWorking();
+                  }
+                }}
+                className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4"
+              >
+                <p id="submit-test-question" role="alert" className="min-w-[16rem] flex-1 text-sm text-gray-700">
+                  Are you sure you want to submit your test? This action cannot be undone.
+                </p>
+                <Button ref={keepWorkingRef} variant="outline" onClick={keepWorking}>
+                  Keep working
+                </Button>
+                <Button onClick={confirmSubmit} className="gap-2">
+                  <CheckCircle className="h-4 w-4" />
+                  Submit test
+                </Button>
+              </div>
+            )}
+          </div>
           {source && (
             // On a phone a needed picture comes before the question
             <div className={`min-w-0 ${source.figure ? 'order-first lg:order-none' : ''}`}>
@@ -189,69 +256,6 @@ export function TestViewer({ test, onSubmit, onBack, initialProgress, onProgress
             </div>
           )}
         </div>
-
-        {/* Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Button
-            variant="outline"
-            onClick={handlePrevious}
-            disabled={currentQuestionIndex === 0}
-            className="gap-2"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            Previous
-          </Button>
-
-          <div className="flex gap-2">
-            {currentQuestionIndex === test.questions.length - 1 ? (
-              confirmingSubmit ? null : (
-                <Button
-                  ref={submitButtonRef}
-                  onClick={handleSubmit}
-                  className="gap-2"
-                  variant="default"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  Submit Test
-                </Button>
-              )
-            ) : (
-              <Button
-                onClick={handleNext}
-                className="gap-2"
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Submit confirmation: in the page, next to the button that asked for it */}
-        {confirmingSubmit && (
-          <div
-            role="group"
-            aria-labelledby="submit-test-question"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                keepWorking();
-              }
-            }}
-            className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4"
-          >
-            <p id="submit-test-question" role="alert" className="min-w-[16rem] flex-1 text-sm text-gray-700">
-              Are you sure you want to submit your test? This action cannot be undone.
-            </p>
-            <Button ref={keepWorkingRef} variant="outline" onClick={keepWorking}>
-              Keep working
-            </Button>
-            <Button onClick={confirmSubmit} className="gap-2">
-              <CheckCircle className="h-4 w-4" />
-              Submit test
-            </Button>
-          </div>
-        )}
 
         {/* Question Navigator */}
         <div className="mt-8 rounded-lg border border-gray-200 bg-white p-4">
