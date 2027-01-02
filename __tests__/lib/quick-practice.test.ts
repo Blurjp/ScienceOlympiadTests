@@ -10,6 +10,7 @@ import {
   isQuickPracticeId,
   parseQuickPracticeOptions,
   pickQuickPracticeQuestions,
+  quickPracticeTopic,
   requestQuickPractice,
 } from '@/lib/quick-practice';
 import { normalizeTopic } from '@/lib/topic-utils';
@@ -145,6 +146,22 @@ describe('isQuickPracticeId', () => {
     expect(isQuickPracticeId('quick-abc-123')).toBe(true);
     expect(isQuickPracticeId('mistakes-abc-123')).toBe(false);
     expect(isQuickPracticeId('result-1700000000000-abc')).toBe(false);
+  });
+});
+
+describe('quickPracticeTopic', () => {
+  test('reads the event from the title a quick practice was given', () => {
+    expect(quickPracticeTopic('Quick practice: Astronomy')).toBe('Astronomy');
+    expect(quickPracticeTopic('Quick practice: Anatomy and Physiology (Division B)'))
+      .toBe('Anatomy and Physiology');
+  });
+
+  test('answers nothing for the title of any other attempt', () => {
+    expect(quickPracticeTopic('Mistake review: Astronomy')).toBeUndefined();
+    expect(quickPracticeTopic('My Astronomy Test')).toBeUndefined();
+    expect(quickPracticeTopic('Quick practice: ')).toBeUndefined();
+    expect(quickPracticeTopic(null)).toBeUndefined();
+    expect(quickPracticeTopic(undefined)).toBeUndefined();
   });
 });
 

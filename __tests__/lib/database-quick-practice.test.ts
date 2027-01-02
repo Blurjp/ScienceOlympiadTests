@@ -155,15 +155,34 @@ describe('quick practice questions (real libSQL file)', () => {
     await expect(database.getQuickPracticeCandidates('Optics', 20)).resolves.toEqual([]);
   });
 
-  test('leaves out a reported question until its report is resolved', async () => {
-    const report = await database.saveQuestionReport({
+  test('keeps serving a question through one report, and leaves it out from the second', async () => {
+    // Any signed-in visitor can report, so on its own a report hides nothing
+    const first = await database.saveQuestionReport({
       questionId: 'pub-5', userId: 'student', reason: 'wrong-answer', comment: 'Key is wrong',
     });
-    expect(report).toMatchObject({ duplicate: false });
+    expect(first).toMatchObject({ duplicate: false });
+    expect(ids(await database.getQuickPracticeCandidates('Anatomy', 50))).toEqual(['pub-1', 'pub-2', 'pub-5']);
+
+    const second = await database.saveQuestionReport({
+      questionId: 'pub-5', userId: 'other', reason: 'wrong-answer', comment: 'The key is wrong',
+    });
+    expect(second).toMatchObject({ duplicate: false });
     expect(ids(await database.getQuickPracticeCandidates('Anatomy', 50))).toEqual(['pub-1', 'pub-2']);
 
-    await expect(database.resolveQuestionReport(report?.id ?? '')).resolves.toBe(true);
+    await expect(database.resolveQuestionReport(second?.id ?? '')).resolves.toBe(true);
     expect(ids(await database.getQuickPracticeCandidates('Anatomy', 50))).toEqual(['pub-1', 'pub-2', 'pub-5']);
+  });
+
+  test('the entry point follows the draw when reports hide a question', async () => {
+    await database.saveQuestionReport({ questionId: 'astro-1', userId: 'student', reason: 'wrong-answer' });
+    await expect(database.hasQuickPracticeQuestions('Astronomy')).resolves.toBe(true);
+
+    const second = await database.saveQuestionReport({ questionId: 'astro-1', userId: 'other', reason: 'wrong-answer' });
+    await expect(database.hasQuickPracticeQuestions('Astronomy')).resolves.toBe(false);
+    await expect(database.getQuickPracticeCandidates('Astronomy', 20)).resolves.toEqual([]);
+
+    await expect(database.resolveQuestionReport(second?.id ?? '')).resolves.toBe(true);
+    await expect(database.hasQuickPracticeQuestions('Astronomy')).resolves.toBe(true);
   });
 
   test('says whether an event has anything to serve', async () => {
@@ -194,8 +213,9 @@ describe('quick practice questions (real libSQL file)', () => {
     await expect(database.getAnsweredQuestionIds('nobody')).resolves.toEqual(new Set());
   });
 
-  test('finds questions by id with the topic of the test they belong to', async () => {
-    const found = await database.getQuestionsWithTopicByIds(['pub-2', 'astro-1', 'pub-2', 'missing']);
+  test('finds public questions by id with the topic of the test they belong to, and no others', async () => {
+    // priv-1 is a private test's question, named the way a forged quick-practice attempt would name it
+    const found = await database.getQuestionsWithTopicByIds(['pub-2', 'astro-1', 'pub-2', 'missing', 'priv-1']);
 
     expect(Array.from(found.keys()).sort()).toEqual(['astro-1', 'pub-2']);
     expect(found.get('pub-2')).toEqual({
@@ -203,6 +223,12 @@ describe('quick practice questions (real libSQL file)', () => {
       question: expect.objectContaining({ id: 'pub-2', options: ['Lung', 'Heart'], correctAnswer: 'B' }),
     });
     expect(found.get('astro-1')?.topic).toBe('Astronomy');
+
+    // A test made private since the attempt: its questions are not read back either
+    await inspector.execute("UPDATE tests SET is_public = 0 WHERE id = 'astro-public'");
+    await expect(database.getQuestionsWithTopicByIds(['astro-1'])).resolves.toEqual(new Map());
+    await inspector.execute("UPDATE tests SET is_public = 1 WHERE id = 'astro-public'");
+
     await expect(database.getQuestionsWithTopicByIds([])).resolves.toEqual(new Map());
   });
 });

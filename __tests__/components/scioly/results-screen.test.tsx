@@ -85,6 +85,30 @@ describe('ResultsScreen saving the attempt', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  test('records every question of a quick practice, so one never reached can be reviewed', async () => {
+    const fetchMock = mockSave(true);
+    const quickPractice: Test = { ...anatomy, id: 'quick-abc-1', title: 'Quick practice: Anatomy' };
+
+    render(
+      <ResultsScreen
+        test={quickPractice}
+        // The student answered the first question and never reached the second
+        userAnswers={[{ questionId: 'q-1', answer: 'Heart' }]}
+        timeSpent={95}
+        onRetakeTest={jest.fn()}
+        onBackToHome={jest.fn()}
+      />
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, init] = fetchMock.mock.calls[0];
+    // No stored test lists a quick practice's questions, so the attempt must
+    expect(JSON.parse(init.body).answers).toEqual([
+      { questionId: 'q-1', answer: 'Heart' },
+      { questionId: 'q-2', answer: '' },
+    ]);
+  });
+
   test('tells a signed-out visitor that no history will show the attempt, with a way to sign in', async () => {
     mockSave(true);
 

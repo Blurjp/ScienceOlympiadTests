@@ -103,6 +103,21 @@ export function isQuickPracticeId(testId: string): boolean {
   return testId.startsWith('quick-');
 }
 
+const QUICK_PRACTICE_TITLE_PREFIX = 'Quick practice: ';
+
+/**
+ * The event of a saved quick practice, read from the title it was given. A
+ * quick practice is not stored as a test, so that title is the only record
+ * of its event; anything that is not such a title answers undefined.
+ */
+export function quickPracticeTopic(title: string | null | undefined): string | undefined {
+  if (!title?.startsWith(QUICK_PRACTICE_TITLE_PREFIX)) return undefined;
+  return title
+    .slice(QUICK_PRACTICE_TITLE_PREFIX.length)
+    .replace(/ \(Division [BC]\)$/, '')
+    .trim() || undefined;
+}
+
 /**
  * Ask the server for a quick practice. Rejects with the server's message,
  * which is written for the student ("No practice questions are available

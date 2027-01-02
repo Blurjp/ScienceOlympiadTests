@@ -11,6 +11,7 @@ import {
   pickQuickPracticeQuestions,
 } from '@/lib/quick-practice';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { questionAnswerKey } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,14 @@ export const dynamic = 'force-dynamic';
 const CANDIDATE_POOL = 120;
 
 /**
+ * Draws per ten minutes. A signed-in student has a bucket of their own; only
+ * visitors share one by address, so a class behind one address is not cut
+ * off by its own size.
+ */
+const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+
+/**
  * POST /api/quick-practice
  * body: { topic, division?: 'B' | 'C' | 'both', count?: 5 | 10 | 15 | 20 }
  *
@@ -31,7 +40,18 @@ const CANDIDATE_POOL = 120;
  * answered before first.
  */
 export async function POST(request: NextRequest) {
-  const rateLimit = checkRateLimit('quick-practice', getClientIp(request), 30, 10 * 60 * 1000);
+  let userId: string | undefined;
+  try {
+    userId = (await auth())?.user?.id;
+  } catch {
+    // An unreadable session only costs the student their own bucket
+  }
+  const rateLimit = checkRateLimit(
+    'quick-practice',
+    userId ?? `ip:${getClientIp(request)}`,
+    RATE_LIMIT_MAX,
+    RATE_LIMIT_WINDOW_MS
+  );
   if (!rateLimit.allowed) return rateLimitResponse(rateLimit.resetAt);
 
   let body: unknown;
@@ -53,12 +73,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userId = (await auth())?.user?.id;
     const [candidates, answeredBefore] = await Promise.all([
       getQuickPracticeCandidates(options.topic, CANDIDATE_POOL),
       userId ? getAnsweredQuestionIds(userId) : Promise.resolve(new Set<string>()),
     ]);
-    const questions = pickQuickPracticeQuestions(candidates, answeredBefore, options.count);
+    // A choice whose key names none of its options cannot be graded, so it is
+    // never served, whatever the stored question says
+    const servable = candidates.filter((question) => Boolean(questionAnswerKey(question)));
+    const questions = pickQuickPracticeQuestions(servable, answeredBefore, options.count);
 
     if (questions.length === 0) {
       return NextResponse.json(

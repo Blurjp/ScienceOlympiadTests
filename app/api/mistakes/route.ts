@@ -16,6 +16,14 @@ export const dynamic = 'force-dynamic';
 const MAX_REVIEWED_ATTEMPTS = 50;
 
 /**
+ * At most this many distinct quick-practice questions are read per request.
+ * A quick practice has at most 20 questions, so this covers every attempt
+ * reviewed; without it the ids, which the client wrote, set the number of
+ * database reads a request can ask for.
+ */
+const MAX_QUICK_QUESTION_IDS = 1000;
+
+/**
  * GET /api/mistakes?topic=Astronomy&resultId=<id>
  *
  * Builds (but does not store) a test made of the questions the signed-in
@@ -63,7 +71,7 @@ export async function GET(request: NextRequest) {
       results
         .filter((result) => isQuickPracticeId(result.testId))
         .flatMap((result) => (result.answers ?? []).map((answer) => answer.questionId))
-    ));
+    )).slice(0, MAX_QUICK_QUESTION_IDS);
     const [questionsByTest, topicsByTest, questionsById] = await Promise.all([
       getQuestionsByTestIds(testIds),
       getTestTopicsByIds(testIds),

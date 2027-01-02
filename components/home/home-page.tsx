@@ -622,6 +622,9 @@ export default function HomePage({
     router.replace('/', { scroll: false });
 
     (async () => {
+      // The library waits while the set is drawn: a test started meanwhile
+      // could not be replaced by this response, viewer state and all
+      setStartingTestId('quick-practice');
       try {
         const test = await requestQuickPractice({
           topic,
@@ -636,6 +639,8 @@ export default function HomePage({
             ? error.message
             : 'Could not start quick practice. Please try again.'
         );
+      } finally {
+        setStartingTestId(null);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -881,7 +886,9 @@ export default function HomePage({
             />
           </div>
         )}
+        {/* A different test must start with its own question, answers and clock */}
         <TestViewer
+          key={selectedTest.id}
           test={selectedTest}
           initialProgress={resumed}
           onProgress={(progress) => saveTestProgress(selectedTest.id, progress)}

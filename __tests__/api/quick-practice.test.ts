@@ -35,6 +35,13 @@ function question(id: string): Question {
 
 const candidates = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => question(id));
 
+// A stored choice whose key names neither of its options: the scorer has no
+// answer to mark against
+const ungradableChoice: Question = {
+  id: 'broken', type: 'multiple-choice', question: 'Which organ pumps blood?',
+  options: ['Lung', 'Heart'], correctAnswer: 'D', points: 1, category: 'General',
+};
+
 describe('POST /api/quick-practice', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -117,6 +124,20 @@ describe('POST /api/quick-practice', () => {
     expect((await response.json()).error).toBe('No practice questions are available for this event yet.');
   });
 
+  test('never serves a choice whose key names none of its options', async () => {
+    mockCandidates.mockResolvedValue([ungradableChoice, ...candidates]);
+
+    const data = await (await post({ topic: 'Astronomy', count: 20 })).json();
+
+    expect(data.test.questions.map((q: Question) => q.id).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+  });
+
+  test('has nothing to serve when every stored choice cannot be graded', async () => {
+    mockCandidates.mockResolvedValue([ungradableChoice]);
+
+    expect((await post({ topic: 'Astronomy' })).status).toBe(404);
+  });
+
   test('answers 500 when the questions cannot be read', async () => {
     mockCandidates.mockRejectedValue(new Error('database down'));
 
@@ -125,11 +146,38 @@ describe('POST /api/quick-practice', () => {
 
   test('limits how often one address can draw a set', async () => {
     mockCandidates.mockResolvedValue(candidates);
-    for (let index = 0; index < 30; index++) {
+    for (let index = 0; index < 60; index++) {
       expect((await post({ topic: 'Astronomy' })).status).toBe(200);
     }
 
     expect((await post({ topic: 'Astronomy' })).status).toBe(429);
-    expect(mockCandidates).toHaveBeenCalledTimes(30);
+    expect(mockCandidates).toHaveBeenCalledTimes(60);
+  });
+
+  test('gives a signed-in student a bucket of their own', async () => {
+    mockCandidates.mockResolvedValue(candidates);
+    mockAuth.mockResolvedValue({ user: { id: 'student-1' } });
+    for (let index = 0; index < 60; index++) {
+      expect((await post({ topic: 'Astronomy' })).status).toBe(200);
+    }
+    expect((await post({ topic: 'Astronomy' })).status).toBe(429);
+
+    // That limit is the first student's: another one at the same address, and
+    // a visitor there, are not held to it
+    mockAuth.mockResolvedValue({ user: { id: 'student-2' } });
+    expect((await post({ topic: 'Astronomy' })).status).toBe(200);
+    mockAuth.mockResolvedValue(null);
+    expect((await post({ topic: 'Astronomy' })).status).toBe(200);
+  });
+
+  test('a session that cannot be read only costs the student their own bucket', async () => {
+    mockCandidates.mockResolvedValue(candidates);
+    mockAuth.mockRejectedValue(new Error('session lookup failed'));
+
+    const response = await post({ topic: 'Astronomy' });
+
+    expect(response.status).toBe(200);
+    // Signed out as far as this request is concerned
+    expect(mockAnswered).not.toHaveBeenCalled();
   });
 });

@@ -94,6 +94,40 @@ describe('GET /api/mistakes', () => {
     expect(data.test.questions.map((q: { id: string }) => q.id)).toEqual(['k2']);
   });
 
+  test('a question left blank in a quick practice, or never reached, is reviewed too', async () => {
+    mockResults.mockResolvedValue([{
+      id: 'result-quick', testId: 'quick-abc-1', score: 1, totalPoints: 3, percentage: 33,
+      correctAnswers: 1, totalQuestions: 3, timeSpent: 300,
+      answers: [{ questionId: 'k1', answer: 'Mars' }, { questionId: 'k2', answer: '' }, { questionId: 'k3', answer: '  ' }],
+    }] as never);
+    mockQuestionsById.mockResolvedValue(new Map([
+      ['k1', { question: question('k1', 'Mars'), topic: 'Astronomy' }],
+      ['k2', { question: question('k2', 'Venus'), topic: 'Astronomy' }],
+      ['k3', { question: question('k3', 'Sun'), topic: 'Astronomy' }],
+    ]));
+
+    const data = await (await GET(new NextRequest('http://localhost/api/mistakes'))).json();
+
+    expect(data.test.questions.map((q: { id: string }) => q.id)).toEqual(['k2', 'k3']);
+  });
+
+  test('reads at most a thousand quick-practice questions, however many ids the attempts carry', async () => {
+    const ids = Array.from({ length: 1500 }, (_, index) => `k${index}`);
+    mockResults.mockResolvedValue([{
+      id: 'result-quick', testId: 'quick-abc-1', score: 0, totalPoints: 1, percentage: 0,
+      correctAnswers: 0, totalQuestions: 1, timeSpent: 10,
+      answers: ids.map((questionId) => ({ questionId, answer: 'x' })),
+    }] as never);
+    mockQuestionsById.mockResolvedValue(new Map());
+
+    const data = await (await GET(new NextRequest('http://localhost/api/mistakes'))).json();
+
+    const lookedUp = mockQuestionsById.mock.calls[0][0];
+    expect(lookedUp).toHaveLength(1000);
+    expect(lookedUp[0]).toBe('k0');
+    expect(data.available).toBe(false);
+  });
+
   test('a mistake review of its own adds nothing, so its questions are not looked up', async () => {
     mockResults.mockResolvedValue([{
       id: 'result-review', testId: 'mistakes-abc-1', score: 0, totalPoints: 1, percentage: 0,

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { calculateScore, formatTime, isQuestionAnswerCorrect, questionAnswerKey } from '@/lib/utils';
+import { isQuickPracticeId } from '@/lib/quick-practice';
 import {
   Trophy,
   Clock,
@@ -56,6 +57,17 @@ export function ResultsScreen({
     if (hasSavedResult.current || totalPoints === 0) return;
     hasSavedResult.current = true;
 
+    // Recorded so the questions missed here can be practised later. A quick
+    // practice has no stored test to list its questions, so every question
+    // of the set is recorded: one the student never reached is a mistake too.
+    const given = new Map(userAnswers.map(({ questionId, answer }) => [questionId, answer]));
+    const recordedAnswers = isQuickPracticeId(test.id)
+      ? test.questions.map((question) => ({
+          questionId: question.id,
+          answer: given.get(question.id) ?? '',
+        }))
+      : userAnswers;
+
     const saveResult = async () => {
       try {
         const response = await fetch('/api/save-result', {
@@ -71,7 +83,7 @@ export function ResultsScreen({
             totalQuestions: gradedQuestions,
             timeSpent,
             // Recorded so the questions missed here can be practised later
-            answers: userAnswers,
+            answers: recordedAnswers,
             // Names the attempt even if the test is later deleted or shared
             testTitle: test.title,
           }),

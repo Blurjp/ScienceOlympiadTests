@@ -37,6 +37,8 @@ interface TestResultWithTest {
   completedAt: string;
   /** False for attempts saved before per-question answers were recorded. */
   hasAnswers?: boolean;
+  /** A quick practice is not stored as a test, so it has nothing to export from here. */
+  quickPractice?: boolean;
 }
 
 export default function HistoryPage() {
@@ -389,14 +391,17 @@ export default function HistoryPage() {
                         <p className="text-xs text-gray-500">time</p>
                       </div>
 
-                      <div className="border-l pl-4">
-                        <ExportPdfButton
-                          testId={result.testId}
-                          label="PDF"
-                          variant="outline"
-                          size="sm"
-                        />
-                      </div>
+                      {/* The results screen right after a quick practice still exports it: there the test is in hand */}
+                      {!result.quickPractice && (
+                        <div className="border-l pl-4">
+                          <ExportPdfButton
+                            testId={result.testId}
+                            label="PDF"
+                            variant="outline"
+                            size="sm"
+                          />
+                        </div>
+                      )}
 
                       {result.hasAnswers && (
                         <div className="border-l pl-4">

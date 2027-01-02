@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { getUserTestResults, getTestSummaries } from '@/lib/database';
 import { computeStreaks } from '@/lib/streaks';
+import { isQuickPracticeId, quickPracticeTopic } from '@/lib/quick-practice';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,13 +26,20 @@ export async function GET(request: NextRequest) {
 
     const resultsWithTests = results.map((result) => {
       const summary = summaries.get(result.testId);
+      // A quick practice has no stored test: its event is named in the title
+      // saved with the attempt, and there is no test to export from here
+      const quickPractice = !summary && isQuickPracticeId(result.testId);
       return {
         id: result.id,
         testId: result.testId,
         // The live title wins when the viewer may see the test; the name
         // saved with the attempt still names a shared or since-deleted test.
         testTitle: summary?.title || result.testTitle || 'Unknown Test',
-        testTopic: summary?.topic || 'Unknown',
+        testTopic:
+          summary?.topic ||
+          (quickPractice ? quickPracticeTopic(result.testTitle) : undefined) ||
+          'Unknown',
+        quickPractice,
         score: result.score,
         totalPoints: result.totalPoints,
         percentage: result.percentage,

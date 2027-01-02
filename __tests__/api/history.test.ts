@@ -71,6 +71,32 @@ describe('GET /api/history', () => {
       expect(response.status).toBe(200);
       expect(data.results[0].testTitle).toBe('Unknown Test');
       expect(data.results[0].testTopic).toBe('Unknown');
+      expect(data.results[0].quickPractice).toBe(false);
+    });
+
+    test('files a quick practice under the event named in its title', async () => {
+      mockAuth.mockResolvedValue({ user: { id: 'user-1' } } as any);
+      mockGetUserTestResults.mockResolvedValue([
+        {
+          ...sampleResults[0],
+          id: 'result-quick',
+          testId: 'quick-abc-1',
+          testTitle: 'Quick practice: Anatomy and Physiology (Division B)',
+          answers: [{ questionId: 'q-1', answer: 'Skin' }],
+        },
+      ] as any);
+      // A quick practice is never stored as a test
+      mockGetTestSummaries.mockResolvedValue(new Map());
+
+      const data = await (await GET(new NextRequest('http://localhost:3000/api/history'))).json();
+
+      expect(data.results[0]).toMatchObject({
+        testTitle: 'Quick practice: Anatomy and Physiology (Division B)',
+        testTopic: 'Anatomy and Physiology',
+        // Nothing is stored to export from here
+        quickPractice: true,
+        hasAnswers: true,
+      });
     });
 
     test('names a shared or deleted test by the title saved with the attempt', async () => {

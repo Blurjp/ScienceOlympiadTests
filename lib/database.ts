@@ -1231,9 +1231,17 @@ const SERVABLE_QUESTION_SQL = `TRIM(COALESCE(q.correct_answer, '')) <> ''
            AND NOT EXISTS (SELECT 1 FROM question_options o WHERE o.question_id = q.id))`;
 
 /**
+ * Reports take a question out of the pool only once two different students
+ * have filed one. Any signed-in visitor can report a public question without
+ * taking its test, so a single report must not hide it from everyone.
+ */
+const HIDDEN_BY_REPORTS_SQL = `(SELECT COUNT(DISTINCT r.user_id) FROM question_reports r
+  WHERE r.question_id = q.id AND r.status = 'open' AND r.user_id IS NOT NULL) >= 2`;
+
+/**
  * A random sample of questions from the public tests of a topic. Private
- * tests are never drawn from, and a question with an open report is left
- * out until the report is resolved.
+ * tests are never drawn from, and a question two students have reported is
+ * left out until its reports are resolved.
  */
 export async function getQuickPracticeCandidates(topic: string, limit: number): Promise<Question[]> {
   await initializeQuestionReportTables();
@@ -1244,7 +1252,7 @@ export async function getQuickPracticeCandidates(topic: string, limit: number): 
           WHERE t.is_public = 1
             AND t.topic = ?
             AND ${SERVABLE_QUESTION_SQL}
-            AND q.id NOT IN (SELECT question_id FROM question_reports WHERE status = 'open')
+            AND NOT ${HIDDEN_BY_REPORTS_SQL}
           ORDER BY RANDOM()
           LIMIT ${Math.max(1, Math.floor(limit))}`,
     args: [topic],
@@ -1254,13 +1262,19 @@ export async function getQuickPracticeCandidates(topic: string, limit: number): 
   return rows.map((row) => mapQuestionRow(row, optionsByQuestion));
 }
 
-/** Whether an event has anything to serve; used to show or hide the entry points. */
+/**
+ * Whether an event has anything to serve; used to show or hide the entry
+ * points. Asks exactly what the draw asks, so an entry point that is shown
+ * never answers "nothing to serve".
+ */
 export async function hasQuickPracticeQuestions(topic: string): Promise<boolean> {
+  await initializeQuestionReportTables();
   const database = await getDatabase();
   const result = await database.execute({
     sql: `SELECT 1 AS found FROM questions q
           JOIN tests t ON t.id = q.test_id
           WHERE t.is_public = 1 AND t.topic = ? AND ${SERVABLE_QUESTION_SQL}
+            AND NOT ${HIDDEN_BY_REPORTS_SQL}
           LIMIT 1`,
     args: [topic],
   });
@@ -1289,6 +1303,11 @@ export async function getAnsweredQuestionIds(userId: string): Promise<Set<string
  * Questions by id, each with the topic of the test it belongs to. For sets
  * that were never stored as a test (a quick practice), which are known only
  * from the answers saved with an attempt.
+ *
+ * Only questions of public tests are returned. A quick practice draws from
+ * public tests alone, and the ids arrive in a payload the client wrote: an
+ * id from a private test, learned while it was shared, must not be a way to
+ * read that test's questions and answer keys back.
  */
 export async function getQuestionsWithTopicByIds(
   ids: string[]
@@ -1301,8 +1320,8 @@ export async function getQuestionsWithTopicByIds(
     const placeholders = idChunk.map(() => '?').join(',');
     const result = await database.execute({
       sql: `SELECT q.*, t.topic AS test_topic FROM questions q
-            LEFT JOIN tests t ON t.id = q.test_id
-            WHERE q.id IN (${placeholders})`,
+            JOIN tests t ON t.id = q.test_id
+            WHERE t.is_public = 1 AND q.id IN (${placeholders})`,
       args: idChunk,
     });
     const rows = result.rows as any[];
